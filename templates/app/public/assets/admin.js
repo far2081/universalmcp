@@ -95,7 +95,7 @@ async function submitLogin(form) {
   const data = Object.fromEntries(new FormData(form).entries());
   try {
     const res = await api('/api/auth/login', { method: 'POST', body: { email: data.email, password: data.password } });
-    if (res.user.role !== 'admin') {
+    if (!['owner', 'admin', 'staff', 'viewer'].includes(res.user.role)) {
       renderLogin('That account does not have operator access.');
       return;
     }
@@ -729,7 +729,7 @@ window.addEventListener('hashchange', topLevelRoute);
 async function boot() {
   try {
     const { user } = await api('/api/auth/me');
-    if (user?.role === 'admin') {
+    if (['owner', 'admin', 'staff', 'viewer'].includes(user?.role)) {
       state.user = user;
       state.view = currentViewFromHash();
       await renderShell();

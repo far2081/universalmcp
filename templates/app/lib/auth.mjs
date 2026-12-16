@@ -63,23 +63,31 @@ export function clearSessionCookie() {
   return `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
 }
 
-export function createSession(db, userId) {
+export function createSession(db, userId, tenantId = 1) {
   const token = newSessionToken();
   const now = Date.now();
-  db.prepare('INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)')
-    .run(hashToken(token), userId, now + SESSION_TTL_MS, new Date(now).toISOString());
+  db.prepare('INSERT INTO sessions (token_hash, user_id, tenant_id, expires_at, created_at) VALUES (?, ?, ?, ?, ?)')
+    .run(hashToken(token), userId, Number(tenantId) || 1, now + SESSION_TTL_MS, new Date(now).toISOString());
   return token;
 }
 
 export function resolveSession(db, token) {
   if (!token) return null;
   const row = db.prepare(`
-    SELECT u.id, u.email, u.name, u.role, s.expires_at
-    FROM sessions s JOIN users u ON u.id = s.user_id
+    SELECT u.id, u.email, u.name, COALESCE(tm.role, u.role) AS role,
+           COALESCE(s.tenant_id, 1) AS tenant_id, s.expires_at
+    FROM sessions s
+    JOIN users u ON u.id = s.user_id
+    LEFT JOIN tenant_memberships tm ON tm.user_id = u.id AND tm.tenant_id = COALESCE(s.tenant_id, 1)
     WHERE s.token_hash = ? AND s.expires_at > ?
   `).get(hashToken(token), Date.now());
   if (!row) return null;
-  return { id: row.id, email: row.email, name: row.name, role: row.role };
+  return { id: row.id, email: row.email, name: row.name, role: row.role, tenantId: row.tenant_id };
+}
+
+export function switchSessionTenant(db, token, tenantId) {
+  if (!token) return;
+  db.prepare('UPDATE sessions SET tenant_id = ? WHERE token_hash = ?').run(Number(tenantId), hashToken(token));
 }
 
 export function destroySession(db, token) {

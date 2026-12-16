@@ -296,24 +296,33 @@
             <label class="form-label" for="ai-provider">Provider</label>
             <select id="ai-provider" class="form-select">
               <option value="offline">Offline deterministic (default · no network)</option>
-              <option value="ollama">Ollama (local, free)</option>
-              <option value="openai-compatible">OpenAI-compatible API (optional key)</option>
+              <option value="openai-compatible">Free Cloud AI / OpenAI-compatible API</option>
             </select>
           </div>
 
           <div id="ai-connection-fields">
             <div class="form-group">
+              <label class="form-label" for="ai-cloud-preset">Free cloud preset</label>
+              <select id="ai-cloud-preset" class="form-select">
+                <option value="custom">Custom OpenAI-compatible endpoint</option>
+                <option value="groq">Groq (Free tier · Llama 3.3 70B)</option>
+                <option value="gemini">Google Gemini (Free tier · Flash)</option>
+                <option value="github-models">GitHub Models (Free tier · GPT-4o mini)</option>
+                <option value="openrouter-free">OpenRouter (Free models · Llama 3.3 70B)</option>
+              </select>
+            </div>
+            <div class="form-group">
               <label class="form-label" for="ai-base-url">Base URL</label>
-              <input id="ai-base-url" class="form-input" placeholder="http://127.0.0.1:11434" autocomplete="off" spellcheck="false" />
+              <input id="ai-base-url" class="form-input" placeholder="https://api.groq.com/openai/v1" autocomplete="off" spellcheck="false" />
             </div>
             <div class="form-group">
               <label class="form-label" for="ai-model">Model</label>
-              <input id="ai-model" class="form-input" placeholder="llama3.2" autocomplete="off" spellcheck="false" />
+              <input id="ai-model" class="form-input" placeholder="llama-3.3-70b-versatile" autocomplete="off" spellcheck="false" />
             </div>
             <div class="form-group">
               <label class="form-label" for="ai-api-key">API key <span class="form-hint">(leave blank to keep the stored key)</span></label>
               <div class="input-row">
-                <input id="ai-api-key" type="password" class="form-input" placeholder="Optional for local providers" autocomplete="new-password" spellcheck="false" />
+                <input id="ai-api-key" type="password" class="form-input" placeholder="Paste your free-tier API key" autocomplete="new-password" spellcheck="false" />
                 <button class="btn btn-outline" type="button" data-action="clear-ai-key">Clear key</button>
               </div>
               <div class="form-hint" id="ai-key-status">No key stored.</div>

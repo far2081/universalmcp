@@ -902,3 +902,79 @@ test('scaffolding writes theme.css, root layout attributes and distinct rendered
   assert.match(darkCss, /--admin-bg: #110e0c/);
   assert.match(darkCss, /--toast-bg: #f2e9dd/);
 });
+
+test('all 8 archetypes define valid state-machine workflows', async () => {
+  const { ARCHETYPE_ORDER } = await import('../src/archetypes.mjs');
+  const { WORKFLOW_DEFINITIONS, canTransition } = await import('../templates/app/lib/workflows.mjs');
+  for (const id of [...ARCHETYPE_ORDER, 'generic']) {
+    const wfMap = WORKFLOW_DEFINITIONS[id];
+    assert.ok(wfMap, `missing workflows for archetype ${id}`);
+    const types = Object.keys(wfMap);
+    assert.ok(types.length >= 2, `${id} should define at least 2 workflows`);
+    for (const wfType of types) {
+      const spec = wfMap[wfType];
+      assert.ok(spec.initial && spec.transitions[spec.initial], `${id}.${wfType} needs valid initial state`);
+      const next = spec.transitions[spec.initial][0];
+      assert.ok(next, `${id}.${wfType} needs at least one transition from initial`);
+      assert.equal(canTransition(id, wfType, spec.initial, next), true);
+      assert.equal(canTransition(id, wfType, spec.initial, 'nonexistent_state'), false);
+    }
+  }
+});
+
+test('versioned database migration upgrades a legacy Phase 1/2B database safely', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { openDatabase, readSettings } = await import('../templates/app/lib/db.mjs');
+  const legacyFile = path.join(workspace, 'legacy-migrate', 'store.db');
+  fs.mkdirSync(path.dirname(legacyFile), { recursive: true });
+  const raw = new DatabaseSync(legacyFile);
+  raw.exec(`
+    CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, name TEXT NOT NULL, password_hash TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'customer', created_at TEXT NOT NULL);
+    CREATE TABLE sessions (token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, expires_at INTEGER NOT NULL, created_at TEXT NOT NULL);
+    CREATE TABLE categories (slug TEXT PRIMARY KEY, name TEXT NOT NULL, blurb TEXT NOT NULL DEFAULT '', motif TEXT NOT NULL DEFAULT 'box', sort INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE items (id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT NOT NULL UNIQUE, name TEXT NOT NULL, category TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', details TEXT NOT NULL DEFAULT '', price_cents INTEGER NOT NULL DEFAULT 0, stock INTEGER NOT NULL DEFAULT 0, sku TEXT NOT NULL DEFAULT '', rating REAL NOT NULL DEFAULT 4.7, featured INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1, image TEXT NOT NULL DEFAULT '', motif TEXT NOT NULL DEFAULT 'box', attributes TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+    CREATE TABLE orders (id INTEGER PRIMARY KEY AUTOINCREMENT, reference TEXT NOT NULL UNIQUE, user_id INTEGER, customer_name TEXT NOT NULL, email TEXT NOT NULL, phone TEXT NOT NULL DEFAULT '', address TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', status TEXT NOT NULL, subtotal_cents INTEGER NOT NULL DEFAULT 0, shipping_cents INTEGER NOT NULL DEFAULT 0, total_cents INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+    CREATE TABLE order_items (id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER NOT NULL, item_id INTEGER, name TEXT NOT NULL, slug TEXT NOT NULL, unit_price_cents INTEGER NOT NULL, qty INTEGER NOT NULL);
+    CREATE TABLE subscribers (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL);
+    CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '');
+    INSERT INTO users (email, name, password_hash, role, created_at) VALUES ('legacy@example.com', 'Legacy Admin', 'hash', 'admin', '2026-01-01T00:00:00Z');
+    INSERT INTO categories (slug, name) VALUES ('home', 'Home');
+    INSERT INTO items (slug, name, category, price_cents, stock, created_at, updated_at) VALUES ('legacy-lamp', 'Legacy Lamp', 'home', 5000, 3, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
+    INSERT INTO settings (key, value) VALUES ('name', 'Legacy Shop');
+  `);
+  raw.close();
+
+  const migrated = openDatabase(legacyFile);
+  try {
+    const ver = migrated.prepare('SELECT MAX(version) AS v FROM schema_migrations').get().v;
+    assert.ok(ver >= 2);
+    const cat = migrated.prepare('SELECT tenant_id FROM categories WHERE slug = ?').get('home');
+    assert.equal(cat.tenant_id, 1);
+    const membership = migrated.prepare('SELECT role FROM tenant_memberships WHERE tenant_id = 1 AND user_id = 1').get();
+    assert.equal(membership.role, 'owner');
+    const item = migrated.prepare('SELECT tenant_id, name FROM items WHERE slug = ?').get('legacy-lamp');
+    assert.equal(item.tenant_id, 1);
+    assert.equal(item.name, 'Legacy Lamp');
+    const settings = readSettings(migrated, 1);
+    assert.equal(settings.name, 'Legacy Shop');
+  } finally {
+    migrated.close();
+  }
+});
+
+test('curated free cloud AI presets use openai-compatible HTTPS endpoints without local LLM', async () => {
+  const { FREE_CLOUD_PRESETS, readAiConfig } = await import('../src/ai.mjs');
+  assert.ok(Array.isArray(FREE_CLOUD_PRESETS) && FREE_CLOUD_PRESETS.length >= 4);
+  for (const preset of FREE_CLOUD_PRESETS) {
+    assert.equal(preset.provider, 'openai-compatible');
+    assert.match(preset.baseUrl, /^https:\/\//);
+    assert.ok(preset.model.length > 0);
+    const cfg = readAiConfig({
+      BUILDER_AI_PROVIDER: preset.provider,
+      BUILDER_AI_BASE_URL: preset.baseUrl,
+      BUILDER_AI_MODEL: preset.model,
+    });
+    assert.equal(cfg.error, null);
+    assert.equal(cfg.provider, 'openai-compatible');
+  }
+});

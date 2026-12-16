@@ -310,3 +310,175 @@ test('html escaping and formatting helpers behave', () => {
   assert.equal(formatMoney(1950, 'USD', 'en-US'), '$19.50');
   assert.equal(slugify('Hello, World! 2024'), 'hello-world-2024');
 });
+
+test('multi-tenancy enforces strict server-side workspace isolation', async () => {
+  const { cookie: ownerCookie } = await login('admin@test.local', 'a-brand-new-secret');
+  const createdTenant = await call('/api/tenants', {
+    method: 'POST',
+    cookie: ownerCookie,
+    body: { name: 'Isolated Branch', slug: 'isolated-branch' },
+  });
+  assert.equal(createdTenant.status, 201);
+  const t2Id = createdTenant.data.tenant.id;
+  assert.ok(t2Id > 1);
+
+  const t2Cats = await call('/api/categories?tenant=isolated-branch');
+  const firstCat = t2Cats.data.categories[0].slug;
+  const t1Cats = await call('/api/categories');
+  assert.equal(t1Cats.data.categories.some((c) => c.slug === firstCat), false);
+  // Tenant 2 cannot use Tenant 1's private category slug.
+  assert.equal((await call('/api/admin/items', {
+    method: 'POST', cookie: ownerCookie,
+    body: { name: 'Cross Cat Attempt', category: t1Cats.data.categories[0].slug, price: '10.00', stock: 1 },
+  })).status, 400);
+
+  const t2Item = await call('/api/admin/items', {
+    method: 'POST',
+    cookie: ownerCookie,
+    body: { name: 'Tenant Two Exclusive', category: firstCat, price: '49.00', stock: 5 },
+  });
+  assert.equal(t2Item.status, 201);
+  const t2ItemId = t2Item.data.item.id;
+
+  // Switch back to tenant 1: Tenant 2's item must not be visible or mutable from tenant 1.
+  const switched = await call('/api/tenants/switch', { method: 'POST', cookie: ownerCookie, body: { tenantId: 1 } });
+  assert.equal(switched.status, 200);
+  const t1Items = await call('/api/admin/items', { cookie: ownerCookie });
+  assert.equal(t1Items.data.items.some((i) => i.id === t2ItemId), false);
+  const crossPatch = await call(`/api/admin/items/${t2ItemId}`, {
+    method: 'PATCH', cookie: ownerCookie, body: { name: 'Cross-Tenant Tamper' },
+  });
+  assert.equal(crossPatch.status, 404);
+  const crossDelete = await call(`/api/admin/items/${t2ItemId}`, {
+    method: 'DELETE', cookie: ownerCookie,
+  });
+  assert.equal(crossDelete.status, 404);
+
+  // Cross-tenant workflow IDOR: create workflow in Tenant 2, attempt read/transition from Tenant 1.
+  await call('/api/tenants/switch', { method: 'POST', cookie: ownerCookie, body: { tenantId: t2Id } });
+  const wfCatalog = await call('/api/workflows/catalog');
+  const wfType = Object.keys(wfCatalog.data.workflows)[0];
+  const wfNext = wfCatalog.data.workflows[wfType].transitions[wfCatalog.data.workflows[wfType].initial][0];
+  const t2Wf = await call('/api/workflows', {
+    method: 'POST', cookie: ownerCookie, body: { workflowType: wfType, title: 'T2 Secret Workflow' },
+  });
+  assert.equal(t2Wf.status, 201);
+  await call('/api/tenants/switch', { method: 'POST', cookie: ownerCookie, body: { tenantId: 1 } });
+  const t1Wfs = await call('/api/workflows', { cookie: ownerCookie });
+  assert.equal(t1Wfs.data.workflows.some((w) => w.reference === t2Wf.data.workflow.reference), false);
+  assert.equal((await call(`/api/workflows/${t2Wf.data.workflow.reference}`, {
+    method: 'PATCH', cookie: ownerCookie, body: { status: wfNext },
+  })).status, 404);
+
+  // Customer in tenant 1 cannot switch into tenant 2 and cannot access privileged APIs.
+  const custReg = await call('/api/auth/register', {
+    method: 'POST',
+    body: { name: 'Tenant1 Customer', email: 't1cust@example.com', password: 'password-1234' },
+  });
+  assert.equal(custReg.status, 201);
+  const custCookie = String(custReg.headers.get('set-cookie') || '').split(';')[0];
+  assert.ok(custCookie.startsWith('sid='));
+  assert.equal((await call('/api/tenants/switch', {
+    method: 'POST', cookie: custCookie, body: { tenantId: t2Id },
+  })).status, 403);
+  assert.equal((await call('/api/admin/stats', { cookie: custCookie })).status, 403);
+  assert.equal((await call('/api/admin/items', { cookie: custCookie })).status, 403);
+  assert.equal((await call('/api/workflows', { cookie: custCookie })).status, 403);
+  assert.equal((await call('/api/admin/audit', { cookie: custCookie })).status, 403);
+
+  // Logout invalidates the session immediately.
+  assert.equal((await call('/api/auth/logout', { method: 'POST', cookie: custCookie })).status, 200);
+  assert.equal((await call('/api/account/orders', { cookie: custCookie })).status, 401);
+});
+
+test('granular RBAC and archetype workflows enforce permissions, transitions, and audit logs', async () => {
+  const { cookie: ownerCookie } = await login('admin@test.local', 'a-brand-new-secret');
+  const cats = await call('/api/categories');
+  const firstCat = cats.data.categories[0].slug;
+
+  const viewerRes = await call('/api/admin/members', {
+    method: 'POST', cookie: ownerCookie,
+    body: { email: 'viewer@test.local', name: 'Read Only', role: 'viewer', password: 'viewer-password-1' },
+  });
+  assert.equal(viewerRes.status, 201);
+  const staffRes = await call('/api/admin/members', {
+    method: 'POST', cookie: ownerCookie,
+    body: { email: 'staff@test.local', name: 'Staff User', role: 'staff', password: 'staff-password-1' },
+  });
+  assert.equal(staffRes.status, 201);
+  const adminRes = await call('/api/admin/members', {
+    method: 'POST', cookie: ownerCookie,
+    body: { email: 'subadmin@test.local', name: 'Sub Admin', role: 'admin', password: 'subadmin-password-1' },
+  });
+  assert.equal(adminRes.status, 201);
+
+  const { cookie: viewerCookie } = await login('viewer@test.local', 'viewer-password-1');
+  assert.equal((await call('/api/admin/items', { cookie: viewerCookie })).status, 200);
+  assert.equal((await call('/api/admin/items', {
+    method: 'POST', cookie: viewerCookie, body: { name: 'Viewer Denied', category: firstCat, price: '10', stock: 1 },
+  })).status, 403);
+  assert.equal((await call('/api/admin/audit', { cookie: viewerCookie })).status, 403);
+
+  const { cookie: staffCookie } = await login('staff@test.local', 'staff-password-1');
+  const staffCreate = await call('/api/admin/items', {
+    method: 'POST', cookie: staffCookie, body: { name: 'Staff Allowed', category: firstCat, price: '15', stock: 3 },
+  });
+  assert.equal(staffCreate.status, 201);
+  assert.equal((await call(`/api/admin/items/${staffCreate.data.item.id}`, { method: 'DELETE', cookie: staffCookie })).status, 403);
+  assert.equal((await call('/api/admin/members', { cookie: staffCookie })).status, 403);
+
+  // Admin cannot escalate a user to 'owner' (neither existing nor brand-new).
+  const { cookie: adminCookie } = await login('subadmin@test.local', 'subadmin-password-1');
+  const escalate = await call('/api/admin/members', {
+    method: 'POST', cookie: adminCookie,
+    body: { email: 'viewer@test.local', role: 'owner' },
+  });
+  assert.equal(escalate.status, 403);
+  const escalateNew = await call('/api/admin/members', {
+    method: 'POST', cookie: adminCookie,
+    body: { email: 'new-owner-attempt@test.local', role: 'owner', password: 'password-1234' },
+  });
+  assert.equal(escalateNew.status, 403);
+
+  // Non-member invitation requires password uniformly (prevents passwordless email enumeration).
+  assert.equal((await call('/api/admin/members', {
+    method: 'POST', cookie: ownerCookie,
+    body: { email: 'probe-nonexistent@test.local', role: 'staff' },
+  })).status, 400);
+
+  const audit = await call('/api/admin/audit', { cookie: ownerCookie });
+  assert.equal(audit.status, 200);
+  assert.ok(audit.data.logs.some((l) => l.action === 'member.upsert'));
+
+  // Archetype workflows: valid transition, invalid transition (409), and RBAC enforcement.
+  const catalog = await call('/api/workflows/catalog');
+  assert.equal(catalog.status, 200);
+  const wfTypes = Object.keys(catalog.data.workflows);
+  assert.ok(wfTypes.length >= 2);
+  const wfType = wfTypes[0];
+  const spec = catalog.data.workflows[wfType];
+  const nextValid = spec.transitions[spec.initial]?.[0];
+  assert.ok(nextValid, 'expected at least one valid transition from initial state');
+
+  const created = await call('/api/workflows', {
+    method: 'POST', cookie: ownerCookie,
+    body: { workflowType: wfType, title: 'Verification Workflow', payload: { source: 'test' } },
+  });
+  assert.equal(created.status, 201);
+  assert.equal(created.data.workflow.status, spec.initial);
+
+  const invalid = await call(`/api/workflows/${created.data.workflow.reference}`, {
+    method: 'PATCH', cookie: ownerCookie, body: { status: 'nonexistent_invalid_state' },
+  });
+  assert.equal(invalid.status, 409);
+
+  assert.equal((await call(`/api/workflows/${created.data.workflow.reference}`, {
+    method: 'PATCH', cookie: viewerCookie, body: { status: nextValid },
+  })).status, 403);
+
+  const transitioned = await call(`/api/workflows/${created.data.workflow.reference}`, {
+    method: 'PATCH', cookie: ownerCookie, body: { status: nextValid },
+  });
+  assert.equal(transitioned.status, 200);
+  assert.equal(transitioned.data.workflow.status, nextValid);
+});

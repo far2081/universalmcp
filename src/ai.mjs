@@ -45,6 +45,37 @@ const PROVIDERS = ['offline', 'ollama', 'openai-compatible'];
 const DEFAULT_TIMEOUT_MS = 45000;
 const MAX_TOKENS = 900;
 
+export const FREE_CLOUD_PRESETS = Object.freeze([
+  Object.freeze({
+    id: 'groq',
+    label: 'Groq (Free tier · Llama 3.3 70B)',
+    provider: 'openai-compatible',
+    baseUrl: 'https://api.groq.com/openai/v1',
+    model: 'llama-3.3-70b-versatile',
+  }),
+  Object.freeze({
+    id: 'gemini',
+    label: 'Google Gemini (Free tier · Flash)',
+    provider: 'openai-compatible',
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    model: 'gemini-2.0-flash',
+  }),
+  Object.freeze({
+    id: 'github-models',
+    label: 'GitHub Models (Free tier · GPT-4o mini)',
+    provider: 'openai-compatible',
+    baseUrl: 'https://models.inference.ai.azure.com',
+    model: 'gpt-4o-mini',
+  }),
+  Object.freeze({
+    id: 'openrouter-free',
+    label: 'OpenRouter (Free models · Llama 3.3 70B)',
+    provider: 'openai-compatible',
+    baseUrl: 'https://openrouter.ai/api/v1',
+    model: 'meta-llama/llama-3.3-70b-instruct:free',
+  }),
+]);
+
 function normalizeBaseUrl(raw, provider) {
   let value = cleanText(raw, 300);
   if (!value && provider === 'ollama') value = 'http://127.0.0.1:11434';

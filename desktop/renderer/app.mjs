@@ -99,6 +99,7 @@ const els = {
   analysisStack: document.getElementById('analysis-stack'),
   analysisNotice: document.getElementById('analysis-notice'),
   aiProvider: document.getElementById('ai-provider'),
+  aiCloudPreset: document.getElementById('ai-cloud-preset'),
   aiConnectionFields: document.getElementById('ai-connection-fields'),
   aiBaseUrl: document.getElementById('ai-base-url'),
   aiModel: document.getElementById('ai-model'),
@@ -114,23 +115,27 @@ const navItems = document.querySelectorAll('.nav-item');
 /* Helpers                                                            */
 /* ------------------------------------------------------------------ */
 
+const CLOUD_PRESETS = {
+  groq: { baseUrl: 'https://api.groq.com/openai/v1', model: 'llama-3.3-70b-versatile' },
+  gemini: { baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-2.0-flash' },
+  'github-models': { baseUrl: 'https://models.inference.ai.azure.com', model: 'gpt-4o-mini' },
+  'openrouter-free': { baseUrl: 'https://openrouter.ai/api/v1', model: 'meta-llama/llama-3.3-70b-instruct:free' },
+};
+
 function providerDisplayName(provider) {
-  if (provider === 'ollama') return 'Ollama';
-  if (provider === 'openai-compatible') return 'OpenAI-compatible';
+  if (provider === 'openai-compatible') return 'Free Cloud AI';
   return 'Offline deterministic';
 }
 
 function providerBadgeText(provider) {
-  if (provider === 'ollama') return 'Ollama';
-  if (provider === 'openai-compatible') return 'OpenAI-compatible';
+  if (provider === 'openai-compatible') return 'Cloud AI';
   return 'Offline';
 }
 
 function providerBaseStatus(settings) {
   const provider = settings && settings.provider ? settings.provider : 'offline';
   if (provider === 'offline') return 'Offline deterministic mode is active — no network or account needed.';
-  if (provider === 'ollama') return 'Ollama runs locally; start it before testing the connection.';
-  return 'Requests go directly from the builder engine to your configured endpoint.';
+  return 'Requests go directly from the builder engine to your configured cloud endpoint.';
 }
 
 function escapeHtml(value) {
@@ -249,6 +254,7 @@ const app = {
     els.inputPrompt.addEventListener('input', () => app.markAnalysisStale());
     els.inputArchetype.addEventListener('change', () => { app.markAnalysisStale(); app.onArchetypeChange(); });
     els.aiProvider.addEventListener('change', () => app.updateAiFormState());
+    if (els.aiCloudPreset) els.aiCloudPreset.addEventListener('change', () => app.applyCloudPreset());
 
     // CSP-safe event delegation: no inline event handlers in HTML or injected markup.
     document.addEventListener('click', (event) => {
@@ -1031,24 +1037,34 @@ const app = {
   },
 
   populateAiForm(settings) {
-    els.aiProvider.value = settings.provider || 'offline';
+    els.aiProvider.value = settings.provider === 'ollama' ? 'openai-compatible' : (settings.provider || 'offline');
     els.aiBaseUrl.value = settings.baseUrl || '';
     els.aiModel.value = settings.model || '';
     els.aiApiKey.value = '';
+    if (els.aiCloudPreset) {
+      const match = Object.entries(CLOUD_PRESETS).find(([, p]) => p.baseUrl === (settings.baseUrl || '').replace(/\/+$/, ''));
+      els.aiCloudPreset.value = match ? match[0] : 'custom';
+    }
     app.updateAiFormState();
     app.setAiSettingsStatus(providerBaseStatus(settings));
+  },
+
+  applyCloudPreset() {
+    if (!els.aiCloudPreset) return;
+    const preset = CLOUD_PRESETS[els.aiCloudPreset.value];
+    if (!preset) return;
+    els.aiBaseUrl.value = preset.baseUrl;
+    els.aiModel.value = preset.model;
+    app.updateAiFormState();
   },
 
   updateAiFormState() {
     const provider = els.aiProvider.value || 'offline';
     const offline = provider === 'offline';
     els.aiConnectionFields.classList.toggle('hidden', offline);
-    if (provider === 'ollama') {
-      els.aiBaseUrl.placeholder = 'http://127.0.0.1:11434';
-      els.aiModel.placeholder = 'llama3.2';
-    } else if (provider === 'openai-compatible') {
-      els.aiBaseUrl.placeholder = 'https://api.openai.com/v1';
-      els.aiModel.placeholder = 'gpt-4o-mini';
+    if (provider === 'openai-compatible') {
+      els.aiBaseUrl.placeholder = 'https://api.groq.com/openai/v1';
+      els.aiModel.placeholder = 'llama-3.3-70b-versatile';
     }
     const settings = state.aiSettings || {};
     if (offline) {

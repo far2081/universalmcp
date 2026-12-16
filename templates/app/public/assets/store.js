@@ -213,7 +213,7 @@ function renderHeader() {
       <div class="container">
         ${links.map((l) => `<a class="nav-link" href="${l.href}">${esc(l.label)}</a>`).join('')}
         <a class="nav-link" href="#/account">Account</a>
-        ${state.user?.role === 'admin' ? '<a class="nav-link" href="/admin">Admin console</a>' : ''}
+        ${['owner', 'admin', 'staff', 'viewer'].includes(state.user?.role) ? '<a class="nav-link" href="/admin">Admin console</a>' : ''}
       </div>
     </div>
     <div class="search-bar" id="search-bar">
@@ -1059,7 +1059,7 @@ function accountView({ user, orders }) {
         <div><span class="eyebrow">Signed in</span><h1 style="font-size:clamp(1.7rem,3vw,2.3rem);margin-top:2px">${esc(user.name)}</h1><span class="muted small">${esc(user.email)}</span></div>
       </div>
       <div class="row">
-        ${user.role === 'admin' ? '<a class="btn btn--ghost btn--sm" href="/admin">Admin console</a>' : ''}
+        ${['owner', 'admin', 'staff', 'viewer'].includes(user.role) ? '<a class="btn btn--ghost btn--sm" href="/admin">Admin console</a>' : ''}
         <button class="btn btn--ghost btn--sm" data-action="logout">${icon('logout')} Sign out</button>
       </div>
     </div>

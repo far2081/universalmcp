@@ -79,12 +79,133 @@ CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL DEFAULT ''
 );
+CREATE TABLE IF NOT EXISTS schema_migrations (
+  version INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  applied_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS tenants (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  slug TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS tenant_memberships (
+  tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role TEXT NOT NULL DEFAULT 'customer',
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (tenant_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS tenant_settings (
+  tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  key TEXT NOT NULL,
+  value TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (tenant_id, key)
+);
+CREATE TABLE IF NOT EXISTS audit_logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  action TEXT NOT NULL,
+  entity_type TEXT NOT NULL,
+  entity_id TEXT NOT NULL DEFAULT '',
+  details TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS workflow_records (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  archetype TEXT NOT NULL,
+  workflow_type TEXT NOT NULL,
+  reference TEXT NOT NULL,
+  title TEXT NOT NULL,
+  status TEXT NOT NULL,
+  assigned_to TEXT NOT NULL DEFAULT '',
+  actor_email TEXT NOT NULL DEFAULT '',
+  payload TEXT NOT NULL DEFAULT '{}',
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE (tenant_id, reference)
+);
 CREATE INDEX IF NOT EXISTS idx_items_category ON items(category, active);
 CREATE INDEX IF NOT EXISTS idx_items_active ON items(active);
 CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
 CREATE INDEX IF NOT EXISTS idx_orders_email ON orders(email);
 CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items(order_id);
+CREATE INDEX IF NOT EXISTS idx_audit_tenant ON audit_logs(tenant_id, id);
+CREATE INDEX IF NOT EXISTS idx_workflows_tenant ON workflow_records(tenant_id, workflow_type, status);
 `;
+
+function hasColumn(db, table, column) {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all();
+  return cols.some((c) => c.name === column);
+}
+
+function addColumnIfMissing(db, table, column, definition) {
+  if (!hasColumn(db, table, column)) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  }
+}
+
+const MIGRATIONS = [
+  {
+    version: 1,
+    name: 'multi_tenant_core',
+    up(db) {
+      addColumnIfMissing(db, 'sessions', 'tenant_id', 'INTEGER NOT NULL DEFAULT 1');
+      addColumnIfMissing(db, 'items', 'tenant_id', 'INTEGER NOT NULL DEFAULT 1');
+      addColumnIfMissing(db, 'orders', 'tenant_id', 'INTEGER NOT NULL DEFAULT 1');
+      addColumnIfMissing(db, 'subscribers', 'tenant_id', 'INTEGER NOT NULL DEFAULT 1');
+      db.exec('CREATE INDEX IF NOT EXISTS idx_items_tenant_active ON items(tenant_id, active);');
+      db.exec('CREATE INDEX IF NOT EXISTS idx_orders_tenant_status ON orders(tenant_id, status);');
+
+      const now = nowIso();
+      db.prepare('INSERT OR IGNORE INTO tenants (id, slug, name, active, created_at) VALUES (1, ?, ?, 1, ?)')
+        .run('default', 'Default Workspace', now);
+
+      // Copy legacy global settings into tenant 1 settings if not already present.
+      const legacy = db.prepare('SELECT key, value FROM settings').all();
+      const upsert = db.prepare('INSERT OR IGNORE INTO tenant_settings (tenant_id, key, value) VALUES (1, ?, ?)');
+      for (const row of legacy) upsert.run(row.key, row.value);
+
+      // Backfill tenant memberships for any pre-existing users.
+      const users = db.prepare('SELECT id, role FROM users').all();
+      const insertMember = db.prepare('INSERT OR IGNORE INTO tenant_memberships (tenant_id, user_id, role, created_at) VALUES (1, ?, ?, ?)');
+      for (const u of users) {
+        const mappedRole = u.role === 'admin' ? 'owner' : (u.role || 'customer');
+        insertMember.run(u.id, mappedRole, now);
+      }
+    },
+  },
+  {
+    version: 2,
+    name: 'tenant_scoped_categories',
+    up(db) {
+      addColumnIfMissing(db, 'categories', 'tenant_id', 'INTEGER NOT NULL DEFAULT 1');
+      db.exec('CREATE INDEX IF NOT EXISTS idx_categories_tenant ON categories(tenant_id, sort);');
+    },
+  },
+];
+
+export function runMigrations(db) {
+  const applied = new Set(db.prepare('SELECT version FROM schema_migrations').all().map((r) => r.version));
+  for (const m of MIGRATIONS) {
+    if (applied.has(m.version)) continue;
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      m.up(db);
+      db.prepare('INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)')
+        .run(m.version, m.name, nowIso());
+      db.exec('COMMIT');
+    } catch (err) {
+      try { db.exec('ROLLBACK'); } catch { /* ignore */ }
+      throw err;
+    }
+  }
+}
 
 export function nowIso() {
   return new Date().toISOString();
@@ -97,19 +218,31 @@ export function openDatabase(dbFile) {
   db.exec('PRAGMA foreign_keys = ON;');
   db.exec('PRAGMA busy_timeout = 5000;');
   db.exec(SCHEMA);
+  runMigrations(db);
   return db;
 }
 
-export function readSettings(db) {
-  const rows = db.prepare('SELECT key, value FROM settings').all();
+export function readSettings(db, tenantId = 1) {
+  const tid = Number(tenantId) || 1;
+  const rows = db.prepare('SELECT key, value FROM tenant_settings WHERE tenant_id = ?').all(tid);
   const out = {};
   for (const row of rows) out[row.key] = row.value;
+  if (tid === 1 && Object.keys(out).length === 0) {
+    for (const row of db.prepare('SELECT key, value FROM settings').all()) out[row.key] = row.value;
+  }
   return out;
 }
 
-export function setSetting(db, key, value) {
-  db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
-    .run(key, String(value));
+export function setSetting(db, key, value, tenantId = 1) {
+  const tid = Number(tenantId) || 1;
+  db.prepare(`
+    INSERT INTO tenant_settings (tenant_id, key, value) VALUES (?, ?, ?)
+    ON CONFLICT(tenant_id, key) DO UPDATE SET value = excluded.value
+  `).run(tid, key, String(value));
+  if (tid === 1) {
+    db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+      .run(key, String(value));
+  }
 }
 
 function randomPassword() {
@@ -119,17 +252,22 @@ function randomPassword() {
 /** Seed catalog, default settings and the operator account once. */
 export function seedDatabase(db, { config, catalog, adminEmail, adminPassword, dataDir }) {
   const createdAt = nowIso();
-  const catCount = db.prepare('SELECT COUNT(*) AS n FROM categories').get().n;
+  db.prepare('INSERT OR IGNORE INTO tenants (id, slug, name, active, created_at) VALUES (1, ?, ?, 1, ?)')
+    .run('default', config.name || 'Default Workspace', createdAt);
+  db.prepare('UPDATE tenants SET name = ? WHERE id = 1 AND name = ?')
+    .run(config.name || 'Default Workspace', 'Default Workspace');
+
+  const catCount = db.prepare('SELECT COUNT(*) AS n FROM categories WHERE tenant_id = 1').get().n;
   if (catCount === 0 && Array.isArray(catalog.categories)) {
-    const insertCat = db.prepare('INSERT INTO categories (slug, name, blurb, motif, sort) VALUES (?, ?, ?, ?, ?)');
+    const insertCat = db.prepare('INSERT INTO categories (tenant_id, slug, name, blurb, motif, sort) VALUES (1, ?, ?, ?, ?, ?)');
     catalog.categories.forEach((c, i) => insertCat.run(c.slug, c.name, c.blurb || '', c.motif || 'box', i));
   }
 
   const itemCount = db.prepare('SELECT COUNT(*) AS n FROM items').get().n;
   if (itemCount === 0 && Array.isArray(catalog.items)) {
     const insertItem = db.prepare(`
-      INSERT INTO items (slug, name, category, description, details, price_cents, stock, sku, rating, featured, active, image, motif, attributes, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)
+      INSERT INTO items (tenant_id, slug, name, category, description, details, price_cents, stock, sku, rating, featured, active, image, motif, attributes, created_at, updated_at)
+      VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)
     `);
     for (const it of catalog.items) {
       insertItem.run(
@@ -141,23 +279,25 @@ export function seedDatabase(db, { config, catalog, adminEmail, adminPassword, d
     }
   }
 
-  const settings = readSettings(db);
+  const settings = readSettings(db, 1);
   const defaults = {
     name: config.name,
     tagline: config.tagline,
     notice: config.notice || '',
   };
   for (const [key, value] of Object.entries(defaults)) {
-    if (!(key in settings)) setSetting(db, key, value);
+    if (!(key in settings)) setSetting(db, key, value, 1);
   }
 
   let admin = null;
-  const adminCount = db.prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'admin'").get().n;
+  const adminCount = db.prepare("SELECT COUNT(*) AS n FROM users WHERE role IN ('admin', 'owner')").get().n;
   if (adminCount === 0) {
     const email = (adminEmail || process.env.ADMIN_EMAIL || 'admin@example.com').toLowerCase();
     const password = adminPassword || process.env.ADMIN_PASSWORD || randomPassword();
-    db.prepare('INSERT INTO users (email, name, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?)')
-      .run(email, 'Store Operator', hashPassword(password), 'admin', createdAt);
+    const inserted = db.prepare('INSERT INTO users (email, name, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?)')
+      .run(email, 'Store Operator', hashPassword(password), 'owner', createdAt);
+    db.prepare('INSERT OR IGNORE INTO tenant_memberships (tenant_id, user_id, role, created_at) VALUES (1, ?, ?, ?)')
+      .run(Number(inserted.lastInsertRowid), 'owner', createdAt);
     admin = { email, password, generated: !(adminPassword || process.env.ADMIN_PASSWORD) };
     if (admin.generated) {
       fs.mkdirSync(dataDir, { recursive: true });

@@ -9,9 +9,15 @@ import crypto from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { initDatabase, readSettings, setSetting, nowIso } from './lib/db.mjs';
 import {
-  createSession, resolveSession, destroySession, parseCookies, sessionCookie, clearSessionCookie,
+  createSession, resolveSession, destroySession, switchSessionTenant, parseCookies, sessionCookie, clearSessionCookie,
   hashPassword, verifyPassword, pruneSessions, hashToken, SESSION_COOKIE, SESSION_TTL_MS,
 } from './lib/auth.mjs';
+import {
+  ROLES, canAssignRole, resolvePublicTenant, requireAuthContext, requirePermission, recordAudit,
+} from './lib/rbac.mjs';
+import {
+  workflowCatalogFor, createWorkflowRecord, transitionWorkflowRecord, mapWorkflowRow,
+} from './lib/workflows.mjs';
 import {
   HttpError, sendJson, readJson, clientIp, rateLimit, assertSameOrigin, SECURITY_HEADERS,
 } from './lib/http.mjs';
@@ -26,8 +32,8 @@ const BAD_STATUSES = new Set(['cancelled', 'refunded', 'declined', 'lost', 'no-s
 const MAX_BODY = 120 * 1024;
 const gzipCache = new Map();
 
-function runtimeConfig(db) {
-  const settings = readSettings(db);
+function runtimeConfig(db, tenantId = 1) {
+  const settings = readSettings(db, tenantId);
   return {
     ...APP_CONFIG,
     name: settings.name || APP_CONFIG.name,
@@ -37,8 +43,8 @@ function runtimeConfig(db) {
   };
 }
 
-function publicConfig(db) {
-  const cfg = runtimeConfig(db);
+function publicConfig(db, tenantId = 1) {
+  const cfg = runtimeConfig(db, tenantId);
   // Builder planning metadata is kept in app.config.json for the builder,
   // build report and project status, but is internal and never sent to
   // browsers (storefront, admin console or /api/config).
@@ -55,14 +61,7 @@ function sessionUser(req, db) {
 
 function requireUser(req, db) {
   const { user } = sessionUser(req, db);
-  if (!user) throw new HttpError(401, 'Sign in to continue.');
-  return user;
-}
-
-function requireAdmin(req, db) {
-  const user = requireUser(req, db);
-  if (user.role !== 'admin') throw new HttpError(403, 'Admin access is required.');
-  return user;
+  return requireAuthContext(db, user).user;
 }
 
 function mapItem(row, categoryNames) {
@@ -89,9 +88,9 @@ function mapItem(row, categoryNames) {
   };
 }
 
-function categoryMap(db) {
+function categoryMap(db, tenantId = 1) {
   const out = {};
-  for (const row of db.prepare('SELECT slug, name FROM categories').all()) out[row.slug] = row.name;
+  for (const row of db.prepare('SELECT slug, name FROM categories WHERE tenant_id = ?').all(Number(tenantId) || 1)) out[row.slug] = row.name;
   return out;
 }
 
@@ -115,8 +114,10 @@ function mapOrder(row, items = []) {
   };
 }
 
-function loadOrder(db, reference) {
-  const row = db.prepare('SELECT * FROM orders WHERE reference = ?').get(reference);
+function loadOrder(db, reference, tenantId = null) {
+  const row = tenantId
+    ? db.prepare('SELECT * FROM orders WHERE reference = ? AND tenant_id = ?').get(reference, tenantId)
+    : db.prepare('SELECT * FROM orders WHERE reference = ?').get(reference);
   if (!row) return null;
   const items = db.prepare('SELECT name, slug, unit_price_cents, qty FROM order_items WHERE order_id = ? ORDER BY id').all(row.id);
   return mapOrder(row, items);
@@ -140,9 +141,9 @@ function like(value) {
 
 /* -------------------------------- items -------------------------------- */
 
-function queryItems(db, url) {
-  const where = ['i.active = 1'];
-  const args = [];
+function queryItems(db, url, tenantId = 1) {
+  const where = ['i.active = 1', 'i.tenant_id = ?'];
+  const args = [Number(tenantId) || 1];
   const q = String(url.searchParams.get('q') || '').trim();
   if (q) {
     where.push('(lower(i.name) LIKE ? OR lower(i.description) LIKE ? OR lower(i.sku) LIKE ?)');
@@ -172,12 +173,12 @@ function queryItems(db, url) {
   const clause = where.join(' AND ');
   const total = db.prepare(`SELECT COUNT(*) AS n FROM items i WHERE ${clause}`).get(...args).n;
   const rows = db.prepare(`SELECT i.* FROM items i WHERE ${clause} ORDER BY ${sort} LIMIT ? OFFSET ?`).all(...args, limit, offset);
-  const names = categoryMap(db);
+  const names = categoryMap(db, tenantId);
   const facets = db.prepare(`
     SELECT i.category AS slug, c.name, COUNT(*) AS count
-    FROM items i JOIN categories c ON c.slug = i.category
-    WHERE i.active = 1 GROUP BY i.category ORDER BY c.sort
-  `).all();
+    FROM items i JOIN categories c ON c.slug = i.category AND c.tenant_id = i.tenant_id
+    WHERE i.active = 1 AND i.tenant_id = ? GROUP BY i.category ORDER BY c.sort
+  `).all(Number(tenantId) || 1);
   return {
     items: rows.map((r) => mapItem(r, names)),
     total,
@@ -206,7 +207,8 @@ function normaliseLines(body) {
   return [...seen.entries()].map(([slug, qty]) => ({ slug, qty: Math.min(99, qty) }));
 }
 
-function createOrder(db, body, user) {
+function createOrder(db, body, user, tenantId = 1) {
+  const tid = Number(tenantId) || 1;
   const lines = normaliseLines(body);
   const customerName = text(body.customerName ?? body.name, { field: 'Full name', min: 2, max: 100 });
   const customerEmail = validEmail(body.email, { field: 'Email' });
@@ -216,9 +218,9 @@ function createOrder(db, body, user) {
   if (APP_CONFIG.orderKind === 'cart' && /^\s*$/.test(address)) {
     throw new HttpError(400, 'A delivery address is required.');
   }
-  const select = db.prepare('SELECT * FROM items WHERE slug = ? AND active = 1');
+  const select = db.prepare('SELECT * FROM items WHERE slug = ? AND tenant_id = ? AND active = 1');
   const chosen = lines.map(({ slug, qty }) => {
-    const row = select.get(slug);
+    const row = select.get(slug, tid);
     if (!row) throw new HttpError(400, 'One of the items is no longer available.');
     if (row.stock < qty) throw new HttpError(409, `Only ${row.stock} left of ${row.name}.`);
     return { row, qty };
@@ -233,15 +235,15 @@ function createOrder(db, body, user) {
 
   db.exec('BEGIN IMMEDIATE');
   try {
-    const decrement = db.prepare('UPDATE items SET stock = stock - ?, updated_at = ? WHERE id = ? AND stock >= ?');
+    const decrement = db.prepare('UPDATE items SET stock = stock - ?, updated_at = ? WHERE id = ? AND tenant_id = ? AND stock >= ?');
     for (const { row, qty } of chosen) {
-      const res = decrement.run(qty, now, row.id, qty);
+      const res = decrement.run(qty, now, row.id, tid, qty);
       if (Number(res.changes) !== 1) throw new HttpError(409, `${row.name} just sold out. Refresh and try again.`);
     }
     const inserted = db.prepare(`
-      INSERT INTO orders (reference, user_id, customer_name, email, phone, address, notes, status, subtotal_cents, shipping_cents, total_cents, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(reference, user?.id ?? null, customerName, customerEmail, phone, address, notes,
+      INSERT INTO orders (tenant_id, reference, user_id, customer_name, email, phone, address, notes, status, subtotal_cents, shipping_cents, total_cents, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(tid, reference, user?.id ?? null, customerName, customerEmail, phone, address, notes,
       APP_CONFIG.statuses[0]?.id || 'pending', subtotal, shipping, total, now, now);
     const orderId = Number(inserted.lastInsertRowid);
     const addLine = db.prepare('INSERT INTO order_items (order_id, item_id, name, slug, unit_price_cents, qty) VALUES (?, ?, ?, ?, ?, ?)');
@@ -251,11 +253,12 @@ function createOrder(db, body, user) {
     try { db.exec('ROLLBACK'); } catch { /* ignore */ }
     throw err;
   }
-  return loadOrder(db, reference);
+  return loadOrder(db, reference, tid);
 }
 
-function updateOrderStatus(db, reference, status) {
-  const row = db.prepare('SELECT * FROM orders WHERE reference = ?').get(reference);
+function updateOrderStatus(db, reference, status, tenantId = 1) {
+  const tid = Number(tenantId) || 1;
+  const row = db.prepare('SELECT * FROM orders WHERE reference = ? AND tenant_id = ?').get(reference, tid);
   if (!row) throw new HttpError(404, 'Request not found.');
   const allowed = APP_CONFIG.statuses.map((s) => s.id);
   oneOf(status, allowed, { field: 'Status' });
@@ -264,16 +267,16 @@ function updateOrderStatus(db, reference, status) {
   try {
     if (BAD_STATUSES.has(status) && !BAD_STATUSES.has(row.status)) {
       const lines = db.prepare('SELECT item_id, qty FROM order_items WHERE order_id = ?').all(row.id);
-      const restock = db.prepare('UPDATE items SET stock = stock + ?, updated_at = ? WHERE id = ?');
-      for (const line of lines) if (line.item_id) restock.run(line.qty, now, line.item_id);
+      const restock = db.prepare('UPDATE items SET stock = stock + ?, updated_at = ? WHERE id = ? AND tenant_id = ?');
+      for (const line of lines) if (line.item_id) restock.run(line.qty, now, line.item_id, tid);
     }
-    db.prepare('UPDATE orders SET status = ?, updated_at = ? WHERE id = ?').run(status, now, row.id);
+    db.prepare('UPDATE orders SET status = ?, updated_at = ? WHERE id = ? AND tenant_id = ?').run(status, now, row.id, tid);
     db.exec('COMMIT');
   } catch (err) {
     try { db.exec('ROLLBACK'); } catch { /* ignore */ }
     throw err;
   }
-  return loadOrder(db, reference);
+  return loadOrder(db, reference, tid);
 }
 
 /* --------------------------------- API --------------------------------- */
@@ -289,61 +292,80 @@ async function handleApi(req, res, url, db) {
     return sendJson(res, 200, { ok: true, app: APP_CONFIG.name, archetype: APP_CONFIG.archetype, time: nowIso() });
   }
   if (pathname === '/api/config' && method === 'GET') {
-    return sendJson(res, 200, publicConfig(db));
+    const tenant = resolvePublicTenant(db, req, url);
+    return sendJson(res, 200, publicConfig(db, tenant.id));
   }
   if (pathname === '/api/categories' && method === 'GET') {
-    return sendJson(res, 200, { categories: db.prepare('SELECT * FROM categories ORDER BY sort').all() });
+    const tenant = resolvePublicTenant(db, req, url);
+    return sendJson(res, 200, { categories: db.prepare('SELECT * FROM categories WHERE tenant_id = ? ORDER BY sort').all(tenant.id) });
   }
   if (pathname === '/api/items' && method === 'GET') {
-    return sendJson(res, 200, queryItems(db, url));
+    const tenant = resolvePublicTenant(db, req, url);
+    return sendJson(res, 200, queryItems(db, url, tenant.id));
   }
   const itemMatch = /^\/api\/items\/([a-z0-9-]+)$/.exec(pathname);
   if (itemMatch && method === 'GET') {
-    const row = db.prepare('SELECT * FROM items WHERE slug = ? AND active = 1').get(itemMatch[1]);
+    const tenant = resolvePublicTenant(db, req, url);
+    const row = db.prepare('SELECT * FROM items WHERE slug = ? AND tenant_id = ? AND active = 1').get(itemMatch[1], tenant.id);
     if (!row) throw new HttpError(404, 'Item not found.');
-    const related = db.prepare('SELECT * FROM items WHERE category = ? AND slug != ? AND active = 1 ORDER BY featured DESC, rating DESC LIMIT 4')
-      .all(row.category, row.slug);
-    const names = categoryMap(db);
+    const related = db.prepare('SELECT * FROM items WHERE category = ? AND slug != ? AND tenant_id = ? AND active = 1 ORDER BY featured DESC, rating DESC LIMIT 4')
+      .all(row.category, row.slug, tenant.id);
+    const names = categoryMap(db, tenant.id);
     return sendJson(res, 200, { item: mapItem(row, names), related: related.map((r) => mapItem(r, names)) });
   }
 
   if (pathname === '/api/newsletter' && method === 'POST') {
     rateLimit(`news:${clientIp(req)}`, { limit: 5, windowMs: 60_000 });
+    const tenant = resolvePublicTenant(db, req, url);
     const body = await readJson(req, MAX_BODY);
     const address = validEmail(body.email, { field: 'Email' });
-    db.prepare('INSERT INTO subscribers (email, created_at) VALUES (?, ?) ON CONFLICT(email) DO NOTHING')
-      .run(address, nowIso());
+    db.prepare('INSERT INTO subscribers (tenant_id, email, created_at) VALUES (?, ?, ?) ON CONFLICT(email) DO NOTHING')
+      .run(tenant.id, address, nowIso());
     return sendJson(res, 201, { ok: true });
   }
 
   /* ---- auth ---- */
   if (pathname === '/api/auth/register' && method === 'POST') {
     rateLimit(`reg:${clientIp(req)}`, { limit: 5, windowMs: 10 * 60_000 });
+    const tenant = resolvePublicTenant(db, req, url);
     const body = await readJson(req, MAX_BODY);
     const name = text(body.name, { field: 'Name', min: 2, max: 80 });
     const address = validEmail(body.email, { field: 'Email' });
     const password = text(body.password, { field: 'Password', min: 8, max: 200 });
     const exists = db.prepare('SELECT id FROM users WHERE email = ?').get(address);
     if (exists) throw new HttpError(409, 'An account with that email already exists.');
+    const now = nowIso();
     const inserted = db.prepare('INSERT INTO users (email, name, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?)')
-      .run(address, name, hashPassword(password), 'customer', nowIso());
-    const token = createSession(db, Number(inserted.lastInsertRowid));
-    return sendJson(res, 201, { user: { id: Number(inserted.lastInsertRowid), name, email: address, role: 'customer' } }, {
+      .run(address, name, hashPassword(password), 'customer', now);
+    const userId = Number(inserted.lastInsertRowid);
+    db.prepare('INSERT OR IGNORE INTO tenant_memberships (tenant_id, user_id, role, created_at) VALUES (?, ?, ?, ?)')
+      .run(tenant.id, userId, 'customer', now);
+    const token = createSession(db, userId, tenant.id);
+    return sendJson(res, 201, { user: { id: userId, name, email: address, role: 'customer', tenantId: tenant.id } }, {
       'Set-Cookie': sessionCookie(token, { secure: process.env.COOKIE_SECURE === '1' }),
     });
   }
   if (pathname === '/api/auth/login' && method === 'POST') {
-    rateLimit(`login:${clientIp(req)}`, { limit: 10, windowMs: 5 * 60_000 });
+    rateLimit(`login:${clientIp(req)}`, { limit: 30, windowMs: 5 * 60_000 });
     const body = await readJson(req, MAX_BODY);
     const address = validEmail(body.email, { field: 'Email' });
+    rateLimit(`login:${clientIp(req)}:${address}`, { limit: 10, windowMs: 5 * 60_000 });
     const password = text(body.password, { field: 'Password', min: 1, max: 200 });
     const user = db.prepare('SELECT * FROM users WHERE email = ?').get(address);
     if (!user || !verifyPassword(password, user.password_hash)) {
       throw new HttpError(401, 'Email or password is incorrect.');
     }
     pruneSessions(db);
-    const token = createSession(db, user.id);
-    return sendJson(res, 200, { user: { id: user.id, name: user.name, email: user.email, role: user.role } }, {
+    const membership = db.prepare(`
+      SELECT tm.tenant_id, tm.role FROM tenant_memberships tm
+      JOIN tenants t ON t.id = tm.tenant_id
+      WHERE tm.user_id = ? AND t.active = 1
+      ORDER BY tm.tenant_id ASC LIMIT 1
+    `).get(user.id);
+    const tenantId = membership?.tenant_id || 1;
+    const role = membership?.role || (user.role === 'admin' ? 'owner' : user.role);
+    const token = createSession(db, user.id, tenantId);
+    return sendJson(res, 200, { user: { id: user.id, name: user.name, email: user.email, role, tenantId } }, {
       'Set-Cookie': sessionCookie(token, { secure: process.env.COOKIE_SECURE === '1' }),
     });
   }
@@ -357,26 +379,87 @@ async function handleApi(req, res, url, db) {
     return sendJson(res, 200, { user });
   }
 
+  /* ---- tenants (multi-tenancy) ---- */
+  if (pathname === '/api/tenants' && method === 'GET') {
+    const { user } = sessionUser(req, db);
+    const ctx = requireAuthContext(db, user);
+    const tenants = db.prepare(`
+      SELECT t.id, t.slug, t.name, tm.role, t.created_at
+      FROM tenant_memberships tm
+      JOIN tenants t ON t.id = tm.tenant_id
+      WHERE tm.user_id = ? AND t.active = 1
+      ORDER BY t.id ASC
+    `).all(ctx.user.id);
+    return sendJson(res, 200, { activeTenantId: ctx.tenantId, tenants });
+  }
+  if (pathname === '/api/tenants' && method === 'POST') {
+    const { user, token } = sessionUser(req, db);
+    const ctx = requireAuthContext(db, user);
+    rateLimit(`tenant:${ctx.user.id}`, { limit: 10, windowMs: 10 * 60_000 });
+    const body = await readJson(req, MAX_BODY);
+    const name = text(body.name, { field: 'Workspace name', min: 2, max: 80 });
+    const baseSlug = slugify(body.slug || name) || `ws-${Date.now()}`;
+    let slug = baseSlug;
+    let n = 2;
+    while (db.prepare('SELECT id FROM tenants WHERE slug = ?').get(slug)) slug = `${baseSlug}-${n++}`;
+    const now = nowIso();
+    const inserted = db.prepare('INSERT INTO tenants (slug, name, active, created_at) VALUES (?, ?, 1, ?)').run(slug, name, now);
+    const tenantId = Number(inserted.lastInsertRowid);
+    db.prepare('INSERT INTO tenant_memberships (tenant_id, user_id, role, created_at) VALUES (?, ?, ?, ?)').run(tenantId, ctx.user.id, 'owner', now);
+    setSetting(db, 'name', name, tenantId);
+    setSetting(db, 'tagline', APP_CONFIG.tagline || '', tenantId);
+    setSetting(db, 'notice', APP_CONFIG.notice || '', tenantId);
+    const baseCats = db.prepare('SELECT slug, name, blurb, motif, sort FROM categories WHERE tenant_id = 1 ORDER BY sort').all();
+    const insertCat = db.prepare('INSERT INTO categories (tenant_id, slug, name, blurb, motif, sort) VALUES (?, ?, ?, ?, ?, ?)');
+    for (const c of baseCats) {
+      let catSlug = `${c.slug}-t${tenantId}`;
+      let idx = 2;
+      while (db.prepare('SELECT slug FROM categories WHERE slug = ?').get(catSlug)) catSlug = `${c.slug}-t${tenantId}-${idx++}`;
+      insertCat.run(tenantId, catSlug, c.name, c.blurb, c.motif, c.sort);
+    }
+    if (token) switchSessionTenant(db, token, tenantId);
+    recordAudit(db, { tenantId, userId: ctx.user.id, action: 'tenant.create', entityType: 'tenant', entityId: String(tenantId), details: { slug, name } });
+    return sendJson(res, 201, { tenant: { id: tenantId, slug, name, role: 'owner' } });
+  }
+  if (pathname === '/api/tenants/switch' && method === 'POST') {
+    const { user, token } = sessionUser(req, db);
+    const ctx = requireAuthContext(db, user);
+    const body = await readJson(req, MAX_BODY);
+    const targetId = int(body.tenantId, { field: 'Tenant ID', min: 1, max: 1_000_000 });
+    const membership = db.prepare(`
+      SELECT tm.tenant_id, tm.role, t.slug, t.name
+      FROM tenant_memberships tm
+      JOIN tenants t ON t.id = tm.tenant_id
+      WHERE tm.user_id = ? AND tm.tenant_id = ? AND t.active = 1
+    `).get(ctx.user.id, targetId);
+    if (!membership) throw new HttpError(403, 'You do not have access to that workspace.');
+    if (token) switchSessionTenant(db, token, targetId);
+    return sendJson(res, 200, { tenant: { id: membership.tenant_id, slug: membership.slug, name: membership.name, role: membership.role } });
+  }
+
   /* ---- orders ---- */
   if (pathname === '/api/orders' && method === 'POST') {
     rateLimit(`order:${clientIp(req)}`, { limit: 20, windowMs: 10 * 60_000 });
     const { user } = sessionUser(req, db);
+    const tenantId = user ? requireAuthContext(db, user).tenantId : resolvePublicTenant(db, req, url).id;
     const body = await readJson(req, MAX_BODY);
-    const order = createOrder(db, body, user);
+    const order = createOrder(db, body, user, tenantId);
     return sendJson(res, 201, { order });
   }
   if (pathname === '/api/orders/lookup' && method === 'GET') {
     rateLimit(`lookup:${clientIp(req)}`, { limit: 20, windowMs: 5 * 60_000 });
+    const tenant = resolvePublicTenant(db, req, url);
     const reference = text(url.searchParams.get('reference'), { field: 'Reference', min: 3, max: 40 }).toUpperCase();
     const address = validEmail(url.searchParams.get('email'), { field: 'Email' });
-    const row = db.prepare('SELECT * FROM orders WHERE reference = ?').get(reference);
+    const row = db.prepare('SELECT * FROM orders WHERE reference = ? AND tenant_id = ?').get(reference, tenant.id);
     if (!row || row.email.toLowerCase() !== address) throw new HttpError(404, 'No matching request found.');
-    return sendJson(res, 200, { order: loadOrder(db, reference) });
+    return sendJson(res, 200, { order: loadOrder(db, reference, tenant.id) });
   }
   if (pathname === '/api/account/orders' && method === 'GET') {
-    const user = requireUser(req, db);
-    const rows = db.prepare('SELECT * FROM orders WHERE user_id = ? OR lower(email) = lower(?) ORDER BY id DESC LIMIT 100')
-      .all(user.id, user.email);
+    const { user } = sessionUser(req, db);
+    const ctx = requireAuthContext(db, user);
+    const rows = db.prepare('SELECT * FROM orders WHERE tenant_id = ? AND (user_id = ? OR lower(email) = lower(?)) ORDER BY id DESC LIMIT 100')
+      .all(ctx.tenantId, ctx.user.id, ctx.user.email);
     const orders = rows.map((row) => {
       const items = db.prepare('SELECT name, slug, unit_price_cents, qty FROM order_items WHERE order_id = ? ORDER BY id').all(row.id);
       return mapOrder(row, items);
@@ -386,28 +469,32 @@ async function handleApi(req, res, url, db) {
 
   /* ---- admin ---- */
   if (pathname === '/api/admin/stats' && method === 'GET') {
-    requireAdmin(req, db);
+    const { user } = sessionUser(req, db);
+    const ctx = requirePermission(db, user, 'stats:read');
+    const tid = ctx.tenantId;
     const bad = [...BAD_STATUSES];
     const placeholders = bad.map(() => '?').join(',');
-    const revenue = db.prepare(`SELECT COALESCE(SUM(total_cents), 0) AS n FROM orders WHERE status NOT IN (${placeholders})`).get(...bad).n;
-    const orderCount = db.prepare('SELECT COUNT(*) AS n FROM orders').get().n;
-    const pending = db.prepare(`SELECT COUNT(*) AS n FROM orders WHERE status IN ('pending','new','requested','review','contacted','draft')`).get().n;
-    const items = db.prepare('SELECT COUNT(*) AS n FROM items WHERE active = 1').get().n;
-    const lowStock = db.prepare('SELECT COUNT(*) AS n FROM items WHERE active = 1 AND stock <= 5').get().n;
+    const revenue = db.prepare(`SELECT COALESCE(SUM(total_cents), 0) AS n FROM orders WHERE tenant_id = ? AND status NOT IN (${placeholders})`).get(tid, ...bad).n;
+    const orderCount = db.prepare('SELECT COUNT(*) AS n FROM orders WHERE tenant_id = ?').get(tid).n;
+    const pending = db.prepare(`SELECT COUNT(*) AS n FROM orders WHERE tenant_id = ? AND status IN ('pending','new','requested','review','contacted','draft')`).get(tid).n;
+    const items = db.prepare('SELECT COUNT(*) AS n FROM items WHERE tenant_id = ? AND active = 1').get(tid).n;
+    const lowStock = db.prepare('SELECT COUNT(*) AS n FROM items WHERE tenant_id = ? AND active = 1 AND stock <= 5').get(tid).n;
     const customers = db.prepare(`
       SELECT COUNT(*) AS n FROM (
-        SELECT LOWER(email) AS email FROM orders
+        SELECT LOWER(email) AS email FROM orders WHERE tenant_id = ?
         UNION
-        SELECT LOWER(email) AS email FROM users WHERE role = 'customer'
+        SELECT LOWER(u.email) AS email
+        FROM tenant_memberships tm JOIN users u ON u.id = tm.user_id
+        WHERE tm.tenant_id = ? AND tm.role = 'customer'
       )
-    `).get().n;
-    const subscribers = db.prepare('SELECT COUNT(*) AS n FROM subscribers').get().n;
-    const recent = db.prepare('SELECT * FROM orders ORDER BY id DESC LIMIT 6').all().map((row) => loadOrder(db, row.reference));
+    `).get(tid, tid).n;
+    const subscribers = db.prepare('SELECT COUNT(*) AS n FROM subscribers WHERE tenant_id = ?').get(tid).n;
+    const recent = db.prepare('SELECT * FROM orders WHERE tenant_id = ? ORDER BY id DESC LIMIT 6').all(tid).map((row) => loadOrder(db, row.reference, tid));
     const start = new Date(Date.now() - 13 * 86400000).toISOString().slice(0, 10);
     const rows = db.prepare(`
       SELECT substr(created_at, 1, 10) AS day, COUNT(*) AS orders, COALESCE(SUM(total_cents), 0) AS revenue
-      FROM orders WHERE substr(created_at, 1, 10) >= ? GROUP BY day ORDER BY day
-    `).all(start);
+      FROM orders WHERE tenant_id = ? AND substr(created_at, 1, 10) >= ? GROUP BY day ORDER BY day
+    `).all(tid, start);
     const series = [];
     for (let i = 13; i >= 0; i--) {
       const day = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
@@ -417,32 +504,34 @@ async function handleApi(req, res, url, db) {
     const top = db.prepare(`
       SELECT oi.name, SUM(oi.qty) AS qty, SUM(oi.qty * oi.unit_price_cents) AS revenue
       FROM order_items oi JOIN orders o ON o.id = oi.order_id
-      WHERE o.status NOT IN (${placeholders})
+      WHERE o.tenant_id = ? AND o.status NOT IN (${placeholders})
       GROUP BY oi.name ORDER BY revenue DESC LIMIT 5
-    `).all(...bad);
+    `).all(tid, ...bad);
     return sendJson(res, 200, {
       revenueCents: revenue, orderCount, pending, items, lowStock, customers, subscribers, recent, series, top,
     });
   }
 
   if (pathname === '/api/admin/items' && method === 'GET') {
-    requireAdmin(req, db);
+    const { user } = sessionUser(req, db);
+    const ctx = requirePermission(db, user, 'items:read');
     const q = String(url.searchParams.get('q') || '').trim();
-    const args = [];
-    let clause = '1 = 1';
-    if (q) { clause = '(lower(i.name) LIKE ? OR lower(i.sku) LIKE ?)'; args.push(like(q), like(q)); }
+    const args = [ctx.tenantId];
+    let clause = 'i.tenant_id = ?';
+    if (q) { clause += ' AND (lower(i.name) LIKE ? OR lower(i.sku) LIKE ?)'; args.push(like(q), like(q)); }
     const rows = db.prepare(`SELECT i.* FROM items i WHERE ${clause} ORDER BY i.id DESC LIMIT 300`).all(...args);
-    const names = categoryMap(db);
-    const categories = db.prepare('SELECT * FROM categories ORDER BY sort').all();
+    const names = categoryMap(db, ctx.tenantId);
+    const categories = db.prepare('SELECT * FROM categories WHERE tenant_id = ? ORDER BY sort').all(ctx.tenantId);
     return sendJson(res, 200, { items: rows.map((r) => mapItem(r, names)), categories });
   }
 
   if (pathname === '/api/admin/items' && method === 'POST') {
-    requireAdmin(req, db);
+    const { user } = sessionUser(req, db);
+    const ctx = requirePermission(db, user, 'items:write');
     const body = await readJson(req, MAX_BODY);
     const name = text(body.name, { field: 'Name', min: 2, max: 120 });
     const category = text(body.category, { field: 'Category', max: 60 });
-    if (!db.prepare('SELECT slug FROM categories WHERE slug = ?').get(category)) throw new HttpError(400, 'Choose a valid category.');
+    if (!db.prepare('SELECT slug FROM categories WHERE slug = ? AND tenant_id = ?').get(category, ctx.tenantId)) throw new HttpError(400, 'Choose a valid category.');
     const priceCents = money(body.price, { field: 'Price' });
     const stock = int(body.stock ?? 0, { field: 'Stock', min: 0, max: 1_000_000 });
     const description = text(body.description, { field: 'Description', max: 2000, optional: true });
@@ -456,23 +545,27 @@ async function handleApi(req, res, url, db) {
     const now = nowIso();
     const attributes = body.attributes && typeof body.attributes === 'object' ? body.attributes : {};
     const inserted = db.prepare(`
-      INSERT INTO items (slug, name, category, description, details, price_cents, stock, sku, rating, featured, active, image, motif, attributes, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(slug, name, category, description, details, priceCents, stock,
+      INSERT INTO items (tenant_id, slug, name, category, description, details, price_cents, stock, sku, rating, featured, active, image, motif, attributes, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(ctx.tenantId, slug, name, category, description, details, priceCents, stock,
       text(body.sku, { field: 'SKU', max: 40, optional: true }) || `SKU-${slug.slice(0, 10).toUpperCase()}`,
       Number(body.rating) || 4.7, body.featured ? 1 : 0, 1, image, motif, JSON.stringify(attributes), now, now);
-    const row = db.prepare('SELECT * FROM items WHERE id = ?').get(Number(inserted.lastInsertRowid));
-    return sendJson(res, 201, { item: mapItem(row, categoryMap(db)) });
+    const itemId = Number(inserted.lastInsertRowid);
+    recordAudit(db, { tenantId: ctx.tenantId, userId: ctx.user.id, action: 'item.create', entityType: 'item', entityId: String(itemId), details: { slug, name } });
+    const row = db.prepare('SELECT * FROM items WHERE id = ? AND tenant_id = ?').get(itemId, ctx.tenantId);
+    return sendJson(res, 201, { item: mapItem(row, categoryMap(db, ctx.tenantId)) });
   }
 
   const adminItemMatch = /^\/api\/admin\/items\/(\d+)$/.exec(pathname);
   if (adminItemMatch && (method === 'PATCH' || method === 'DELETE')) {
-    requireAdmin(req, db);
+    const { user } = sessionUser(req, db);
+    const ctx = requirePermission(db, user, method === 'DELETE' ? 'items:delete' : 'items:write');
     const id = Number(adminItemMatch[1]);
-    const row = db.prepare('SELECT * FROM items WHERE id = ?').get(id);
+    const row = db.prepare('SELECT * FROM items WHERE id = ? AND tenant_id = ?').get(id, ctx.tenantId);
     if (!row) throw new HttpError(404, 'Item not found.');
     if (method === 'DELETE') {
-      db.prepare('UPDATE items SET active = 0, updated_at = ? WHERE id = ?').run(nowIso(), id);
+      db.prepare('UPDATE items SET active = 0, updated_at = ? WHERE id = ? AND tenant_id = ?').run(nowIso(), id, ctx.tenantId);
+      recordAudit(db, { tenantId: ctx.tenantId, userId: ctx.user.id, action: 'item.delete', entityType: 'item', entityId: String(id), details: { slug: row.slug } });
       return sendJson(res, 200, { ok: true, deactivated: true });
     }
     const body = await readJson(req, MAX_BODY);
@@ -490,80 +583,220 @@ async function handleApi(req, res, url, db) {
       attributes: body.attributes && typeof body.attributes === 'object' ? JSON.stringify(body.attributes) : row.attributes,
       image: row.image,
     };
-    if (!db.prepare('SELECT slug FROM categories WHERE slug = ?').get(next.category)) throw new HttpError(400, 'Choose a valid category.');
+    if (!db.prepare('SELECT slug FROM categories WHERE slug = ? AND tenant_id = ?').get(next.category, ctx.tenantId)) throw new HttpError(400, 'Choose a valid category.');
     if (body.motif !== undefined || !next.image) {
       next.image = writeItemImage({ publicDir: PUBLIC_DIR, slug: row.slug, motif: next.motif || 'box', theme: APP_CONFIG.theme, name: next.name });
     }
     db.prepare(`
       UPDATE items SET name = ?, category = ?, description = ?, details = ?, price_cents = ?, stock = ?,
         sku = ?, featured = ?, active = ?, motif = ?, attributes = ?, image = ?, updated_at = ?
-      WHERE id = ?
+      WHERE id = ? AND tenant_id = ?
     `).run(next.name, next.category, next.description, next.details, next.price_cents, next.stock,
-      next.sku, next.featured, next.active, next.motif, next.attributes, next.image, nowIso(), id);
-    return sendJson(res, 200, { item: mapItem(db.prepare('SELECT * FROM items WHERE id = ?').get(id), categoryMap(db)) });
+      next.sku, next.featured, next.active, next.motif, next.attributes, next.image, nowIso(), id, ctx.tenantId);
+    recordAudit(db, { tenantId: ctx.tenantId, userId: ctx.user.id, action: 'item.update', entityType: 'item', entityId: String(id), details: { slug: row.slug } });
+    return sendJson(res, 200, { item: mapItem(db.prepare('SELECT * FROM items WHERE id = ? AND tenant_id = ?').get(id, ctx.tenantId), categoryMap(db, ctx.tenantId)) });
   }
 
   if (pathname === '/api/admin/orders' && method === 'GET') {
-    requireAdmin(req, db);
+    const { user } = sessionUser(req, db);
+    const ctx = requirePermission(db, user, 'orders:read');
     const status = String(url.searchParams.get('status') || '').trim();
     const q = String(url.searchParams.get('q') || '').trim();
-    const args = [];
-    const where = [];
+    const args = [ctx.tenantId];
+    const where = ['tenant_id = ?'];
     if (status) { where.push('status = ?'); args.push(status); }
     if (q) { where.push('(lower(reference) LIKE ? OR lower(customer_name) LIKE ? OR lower(email) LIKE ?)'); args.push(like(q), like(q), like(q)); }
-    const clause = where.length ? `WHERE ${where.join(' AND ')}` : '';
-    const rows = db.prepare(`SELECT * FROM orders ${clause} ORDER BY id DESC LIMIT 200`).all(...args);
-    return sendJson(res, 200, { orders: rows.map((row) => loadOrder(db, row.reference)) });
+    const rows = db.prepare(`SELECT * FROM orders WHERE ${where.join(' AND ')} ORDER BY id DESC LIMIT 200`).all(...args);
+    return sendJson(res, 200, { orders: rows.map((row) => loadOrder(db, row.reference, ctx.tenantId)) });
   }
 
   const adminOrderMatch = /^\/api\/admin\/orders\/([A-Za-z0-9-]+)$/.exec(pathname);
   if (adminOrderMatch && method === 'PATCH') {
-    requireAdmin(req, db);
+    const { user } = sessionUser(req, db);
+    const ctx = requirePermission(db, user, 'orders:write');
     const body = await readJson(req, MAX_BODY);
     const status = text(body.status, { field: 'Status', max: 40 });
-    const order = updateOrderStatus(db, adminOrderMatch[1], status);
+    const order = updateOrderStatus(db, adminOrderMatch[1], status, ctx.tenantId);
+    recordAudit(db, { tenantId: ctx.tenantId, userId: ctx.user.id, action: 'order.status', entityType: 'order', entityId: order.reference, details: { status } });
     return sendJson(res, 200, { order });
   }
 
   if (pathname === '/api/admin/customers' && method === 'GET') {
-    requireAdmin(req, db);
+    const { user } = sessionUser(req, db);
+    const ctx = requirePermission(db, user, 'customers:read');
     const guests = db.prepare(`
       SELECT lower(email) AS email, MAX(customer_name) AS name, COUNT(*) AS orders,
              SUM(total_cents) AS spend_cents, MAX(created_at) AS last_order
-      FROM orders GROUP BY lower(email) ORDER BY spend_cents DESC LIMIT 200
-    `).all();
-    const users = db.prepare("SELECT id, name, email, created_at FROM users WHERE role = 'customer' ORDER BY id DESC LIMIT 200").all();
+      FROM orders WHERE tenant_id = ? GROUP BY lower(email) ORDER BY spend_cents DESC LIMIT 200
+    `).all(ctx.tenantId);
+    const users = db.prepare(`
+      SELECT u.id, u.name, u.email, u.created_at
+      FROM tenant_memberships tm JOIN users u ON u.id = tm.user_id
+      WHERE tm.tenant_id = ? AND tm.role = 'customer'
+      ORDER BY u.id DESC LIMIT 200
+    `).all(ctx.tenantId);
     return sendJson(res, 200, { customers: guests, registered: users });
   }
 
   if (pathname === '/api/admin/password' && method === 'POST') {
-    const user = requireAdmin(req, db);
+    const { user, token } = sessionUser(req, db);
+    const ctx = requireAuthContext(db, user);
+    if (!['owner', 'admin', 'staff', 'viewer'].includes(ctx.role)) {
+      throw new HttpError(403, 'Operator access is required.');
+    }
     const body = await readJson(req, MAX_BODY);
     const currentPassword = text(body.currentPassword, { field: 'Current password', min: 1, max: 200 });
     const newPassword = text(body.newPassword, { field: 'New password', min: 10, max: 200 });
-    const row = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(user.id);
+    const row = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(ctx.user.id);
     if (!row || !verifyPassword(currentPassword, row.password_hash)) {
       throw new HttpError(401, 'Current password is incorrect.');
     }
-    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(newPassword), user.id);
-    const { token } = sessionUser(req, db);
+    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(newPassword), ctx.user.id);
     const keep = token ? hashToken(token) : null;
-    if (keep) db.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash != ?').run(user.id, keep);
-    else db.prepare('DELETE FROM sessions WHERE user_id = ?').run(user.id);
+    if (keep) db.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash != ?').run(ctx.user.id, keep);
+    else db.prepare('DELETE FROM sessions WHERE user_id = ?').run(ctx.user.id);
+    recordAudit(db, { tenantId: ctx.tenantId, userId: ctx.user.id, action: 'user.password', entityType: 'user', entityId: String(ctx.user.id) });
     return sendJson(res, 200, { ok: true });
   }
 
   if (pathname === '/api/admin/settings' && (method === 'GET' || method === 'PATCH')) {
-    requireAdmin(req, db);
-    if (method === 'GET') return sendJson(res, 200, { settings: readSettings(db), config: publicConfig(db) });
+    const { user } = sessionUser(req, db);
+    const ctx = requirePermission(db, user, method === 'GET' ? 'settings:read' : 'settings:write');
+    if (method === 'GET') return sendJson(res, 200, { settings: readSettings(db, ctx.tenantId), config: publicConfig(db, ctx.tenantId) });
     const body = await readJson(req, MAX_BODY);
     const allowed = ['name', 'tagline', 'notice'];
     for (const key of allowed) {
       if (body[key] === undefined) continue;
       const max = key === 'name' ? 80 : key === 'tagline' ? 160 : 240;
-      setSetting(db, key, text(body[key], { field: key, max, optional: key !== 'name' }));
+      setSetting(db, key, text(body[key], { field: key, max, optional: key !== 'name' }), ctx.tenantId);
     }
-    return sendJson(res, 200, { settings: readSettings(db), config: publicConfig(db) });
+    recordAudit(db, { tenantId: ctx.tenantId, userId: ctx.user.id, action: 'settings.update', entityType: 'settings', entityId: String(ctx.tenantId) });
+    return sendJson(res, 200, { settings: readSettings(db, ctx.tenantId), config: publicConfig(db, ctx.tenantId) });
+  }
+
+  if (pathname === '/api/admin/members' && method === 'GET') {
+    const { user } = sessionUser(req, db);
+    const ctx = requirePermission(db, user, 'members:read');
+    const members = db.prepare(`
+      SELECT u.id, u.email, u.name, tm.role, tm.created_at
+      FROM tenant_memberships tm JOIN users u ON u.id = tm.user_id
+      WHERE tm.tenant_id = ?
+      ORDER BY u.id ASC
+    `).all(ctx.tenantId);
+    return sendJson(res, 200, { members, roles: ROLES });
+  }
+
+  if (pathname === '/api/admin/members' && method === 'POST') {
+    const { user } = sessionUser(req, db);
+    const ctx = requirePermission(db, user, 'members:write');
+    const body = await readJson(req, MAX_BODY);
+    const memberEmail = validEmail(body.email, { field: 'Email' });
+    const nextRole = text(body.role, { field: 'Role', max: 30 }).toLowerCase();
+    oneOf(nextRole, ROLES, { field: 'Role' });
+
+    const existingUser = db.prepare('SELECT id, email, name FROM users WHERE email = ?').get(memberEmail);
+    const existingMembership = existingUser
+      ? db.prepare('SELECT role FROM tenant_memberships WHERE tenant_id = ? AND user_id = ?').get(ctx.tenantId, existingUser.id)
+      : null;
+
+    // Enforce privilege-escalation check BEFORE creating any user or membership row.
+    if (!canAssignRole(ctx.role, existingMembership?.role || null, nextRole)) {
+      throw new HttpError(403, 'Insufficient role privileges to assign that role.');
+    }
+
+    const now = nowIso();
+    let target = existingUser;
+    if (!existingMembership) {
+      // Require password uniformly for non-members to prevent passwordless email enumeration.
+      const password = text(body.password, { field: 'Password', min: 8, max: 200 });
+      if (!target) {
+        const name = text(body.name || memberEmail.split('@')[0], { field: 'Name', min: 2, max: 80 });
+        const inserted = db.prepare('INSERT INTO users (email, name, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?)')
+          .run(memberEmail, name, hashPassword(password), nextRole, now);
+        target = { id: Number(inserted.lastInsertRowid), email: memberEmail, name };
+      } else {
+        // Do not silently attach an existing user from another tenant without their consent or leak their name.
+        throw new HttpError(409, 'That email cannot be provisioned in this workspace.');
+      }
+    }
+
+    db.prepare(`
+      INSERT INTO tenant_memberships (tenant_id, user_id, role, created_at) VALUES (?, ?, ?, ?)
+      ON CONFLICT(tenant_id, user_id) DO UPDATE SET role = excluded.role
+    `).run(ctx.tenantId, target.id, nextRole, now);
+    recordAudit(db, { tenantId: ctx.tenantId, userId: ctx.user.id, action: 'member.upsert', entityType: 'user', entityId: String(target.id), details: { email: memberEmail, role: nextRole } });
+    return sendJson(res, 201, { member: { id: target.id, email: target.email, name: target.name, role: nextRole } });
+  }
+
+  if (pathname === '/api/admin/audit' && method === 'GET') {
+    const { user } = sessionUser(req, db);
+    const ctx = requirePermission(db, user, 'audit:read');
+    const logs = db.prepare(`
+      SELECT a.id, a.action, a.entity_type, a.entity_id, a.details, a.created_at, u.email AS actor_email
+      FROM audit_logs a LEFT JOIN users u ON u.id = a.user_id
+      WHERE a.tenant_id = ?
+      ORDER BY a.id DESC LIMIT 100
+    `).all(ctx.tenantId);
+    return sendJson(res, 200, { logs });
+  }
+
+  /* ---- archetype workflows ---- */
+  if (pathname === '/api/workflows/catalog' && method === 'GET') {
+    return sendJson(res, 200, { archetype: APP_CONFIG.archetype, workflows: workflowCatalogFor(APP_CONFIG.archetype) });
+  }
+
+  if (pathname === '/api/workflows' && method === 'GET') {
+    const { user } = sessionUser(req, db);
+    const ctx = requirePermission(db, user, 'workflows:read');
+    const wfType = String(url.searchParams.get('type') || '').trim();
+    const status = String(url.searchParams.get('status') || '').trim();
+    const args = [ctx.tenantId];
+    const where = ['tenant_id = ?'];
+    if (wfType) { where.push('workflow_type = ?'); args.push(wfType); }
+    if (status) { where.push('status = ?'); args.push(status); }
+    const rows = db.prepare(`SELECT * FROM workflow_records WHERE ${where.join(' AND ')} ORDER BY id DESC LIMIT 200`).all(...args);
+    return sendJson(res, 200, { workflows: rows.map(mapWorkflowRow) });
+  }
+
+  if (pathname === '/api/workflows' && method === 'POST') {
+    const { user } = sessionUser(req, db);
+    const ctx = requirePermission(db, user, 'workflows:create');
+    const body = await readJson(req, MAX_BODY);
+    const workflowType = text(body.workflowType, { field: 'Workflow type', min: 2, max: 60 });
+    const title = text(body.title, { field: 'Title', min: 2, max: 140 });
+    const assignedTo = text(body.assignedTo, { field: 'Assigned to', max: 120, optional: true });
+    const actorEmail = body.actorEmail ? validEmail(body.actorEmail, { field: 'Actor email' }) : ctx.user.email;
+    const payload = body.payload && typeof body.payload === 'object' ? body.payload : {};
+    const record = createWorkflowRecord(db, {
+      tenantId: ctx.tenantId,
+      archetype: APP_CONFIG.archetype,
+      workflowType,
+      title,
+      assignedTo,
+      actorEmail,
+      payload,
+      createdBy: ctx.user.id,
+    });
+    recordAudit(db, { tenantId: ctx.tenantId, userId: ctx.user.id, action: 'workflow.create', entityType: 'workflow', entityId: record.reference, details: { workflowType, status: record.status } });
+    return sendJson(res, 201, { workflow: record });
+  }
+
+  const wfMatch = /^\/api\/workflows\/([A-Za-z0-9-]+)$/.exec(pathname);
+  if (wfMatch && method === 'PATCH') {
+    const { user } = sessionUser(req, db);
+    const ctx = requirePermission(db, user, 'workflows:write');
+    const body = await readJson(req, MAX_BODY);
+    const nextStatus = text(body.status, { field: 'Status', min: 2, max: 40 });
+    const assignedTo = body.assignedTo !== undefined ? text(body.assignedTo, { field: 'Assigned to', max: 120, optional: true }) : undefined;
+    const record = transitionWorkflowRecord(db, {
+      tenantId: ctx.tenantId,
+      archetype: APP_CONFIG.archetype,
+      reference: wfMatch[1],
+      nextStatus,
+      assignedTo,
+    });
+    recordAudit(db, { tenantId: ctx.tenantId, userId: ctx.user.id, action: 'workflow.transition', entityType: 'workflow', entityId: record.reference, details: { status: record.status } });
+    return sendJson(res, 200, { workflow: record });
   }
 
   throw new HttpError(404, 'API route not found.');
