@@ -1,0 +1,95 @@
+{
+  "name": "universal-mcp-desktop",
+  "productName": "Universal MCP Builder",
+  "version": "1.0.0",
+  "description": "Desktop shell for Universal MCP Software Builder - one-prompt business software generation",
+  "main": "main.mjs",
+  "type": "module",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron .",
+    "test": "node --test --test-concurrency=1 test/desktop.test.mjs",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder",
+    "test:packaged": "node scripts/test-packaged.mjs",
+    "themes:generate": "node scripts/generate-theme-catalog.mjs",
+    "themes:check": "node scripts/generate-theme-catalog.mjs --check",
+    "runtime:setup": "node scripts/setup-node-runtime.mjs"
+  },
+  "devDependencies": {
+    "electron": "^31.0.0",
+    "electron-builder": "^25.0.0"
+  },
+  "engines": {
+    "node": ">=22.5"
+  },
+  "repository": {
+    "type": "git",
+    "url": "."
+  },
+  "license": "MIT",
+  "author": "Universal MCP Builder",
+  "build": {
+    "appId": "com.universalmcp.builder",
+    "productName": "Universal MCP Builder",
+    "asar": true,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.mjs",
+      "preload.cjs",
+      "renderer/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "runtime/node",
+        "to": "runtime/node",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "../",
+        "to": "builder",
+        "filter": [
+          "mcp/**/*",
+          "src/**/*",
+          "templates/**/*",
+          "node_modules/**/*",
+          "package.json"
+        ]
+      }
+    ],
+    "win": {
+      "signAndEditExecutable": false,
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "artifactName": "${productName}-Setup-${version}-${arch}.${ext}",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Universal MCP Builder"
+    },
+    "portable": {
+      "artifactName": "${productName}-Portable-${version}-${arch}.${ext}"
+    }
+  }
+}

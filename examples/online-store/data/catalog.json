@@ -1,0 +1,186 @@
+{
+  "categories": [
+    {
+      "slug": "home",
+      "name": "Home & Living",
+      "blurb": "Lamps, vessels and textiles for calmer rooms.",
+      "motif": "lamp",
+      "image": "images/categories/home.svg"
+    },
+    {
+      "slug": "desk",
+      "name": "Desk & Office",
+      "blurb": "Tools that make focused work feel easier.",
+      "motif": "laptop",
+      "image": "images/categories/desk.svg"
+    },
+    {
+      "slug": "kitchen",
+      "name": "Kitchen & Table",
+      "blurb": "Everyday ceramics and brewing essentials.",
+      "motif": "mug",
+      "image": "images/categories/kitchen.svg"
+    },
+    {
+      "slug": "carry",
+      "name": "Bags & Carry",
+      "blurb": "Practical pieces for the commute and beyond.",
+      "motif": "bag",
+      "image": "images/categories/carry.svg"
+    }
+  ],
+  "items": [
+    {
+      "slug": "arco-table-lamp",
+      "name": "Arco Table Lamp",
+      "category": "home",
+      "description": "A warm, dimmable table lamp with a hand-finished oak base and linen shade.",
+      "details": "Dimmable 2700K LED bulb included. Woven 1.8 m fabric cord with inline switch.",
+      "price": 129,
+      "stock": 18,
+      "sku": "HP-001",
+      "rating": 4.9,
+      "featured": true,
+      "motif": "lamp",
+      "image": "images/items/arco-table-lamp.svg",
+      "attributes": {
+        "material": "Oak, linen, steel",
+        "dimensions": "38 × 22 cm",
+        "care": "Dust with a dry cloth"
+      }
+    },
+    {
+      "slug": "halo-stoneware-mug",
+      "name": "Halo Stoneware Mug",
+      "category": "kitchen",
+      "description": "Thick-walled stoneware with a matte glaze and a comfortable oversized handle.",
+      "details": "Holds 380 ml. Dishwasher and microwave safe. Fired at 1240 °C.",
+      "price": 24,
+      "stock": 64,
+      "sku": "HP-002",
+      "rating": 4.8,
+      "featured": true,
+      "motif": "mug",
+      "image": "images/items/halo-stoneware-mug.svg",
+      "attributes": {
+        "material": "Glazed stoneware",
+        "dimensions": "Ø 9 × 10 cm",
+        "care": "Dishwasher safe"
+      }
+    },
+    {
+      "slug": "field-carry-tote",
+      "name": "Field Carry Tote",
+      "category": "carry",
+      "description": "A structured everyday tote in heavyweight waxed canvas with leather handles.",
+      "details": "Fits a 16-inch laptop. Interior zip pocket and key leash.",
+      "price": 89,
+      "stock": 27,
+      "sku": "HP-003",
+      "rating": 4.7,
+      "featured": true,
+      "motif": "bag",
+      "image": "images/items/field-carry-tote.svg",
+      "attributes": {
+        "material": "Waxed canvas, leather",
+        "dimensions": "42 × 32 × 12 cm",
+        "care": "Spot clean only"
+      }
+    },
+    {
+      "slug": "slate-desk-tray",
+      "name": "Slate Desk Tray",
+      "category": "desk",
+      "description": "A shallow cork-lined tray that keeps pens, cards and cables in one place.",
+      "details": "Powder-coated steel with natural cork insert and felt base.",
+      "price": 42,
+      "stock": 41,
+      "sku": "HP-004",
+      "rating": 4.8,
+      "featured": true,
+      "motif": "box",
+      "image": "images/items/slate-desk-tray.svg",
+      "attributes": {
+        "material": "Powder-coated steel, cork",
+        "dimensions": "24 × 16 × 3 cm",
+        "care": "Wipe with a damp cloth"
+      }
+    },
+    {
+      "slug": "terra-pour-over-set",
+      "name": "Terra Pour-Over Set",
+      "category": "kitchen",
+      "description": "A ceramic dripper and 600 ml carafe for a slow, clean morning brew.",
+      "details": "Includes stainless filter. Fits standard #2 paper filters.",
+      "price": 58,
+      "stock": 32,
+      "sku": "HP-005",
+      "rating": 4.6,
+      "featured": false,
+      "motif": "bottle",
+      "image": "images/items/terra-pour-over-set.svg",
+      "attributes": {
+        "material": "Ceramic, borosilicate glass",
+        "dimensions": "600 ml",
+        "care": "Hand wash recommended"
+      }
+    },
+    {
+      "slug": "linen-throw-blanket",
+      "name": "Linen Throw Blanket",
+      "category": "home",
+      "description": "Stonewashed linen with a soft, lived-in hand and a subtle herringbone weave.",
+      "details": "130 × 180 cm. Gets softer with every wash.",
+      "price": 96,
+      "stock": 22,
+      "sku": "HP-006",
+      "rating": 4.5,
+      "featured": false,
+      "motif": "book",
+      "image": "images/items/linen-throw-blanket.svg",
+      "attributes": {
+        "material": "100% European linen",
+        "dimensions": "130 × 180 cm",
+        "care": "Machine wash cold"
+      }
+    },
+    {
+      "slug": "fold-laptop-stand",
+      "name": "Fold Laptop Stand",
+      "category": "desk",
+      "description": "A slim aluminium stand that raises your screen to a comfortable eye line.",
+      "details": "Folds flat to 1.2 cm. Silicone pads protect the chassis.",
+      "price": 74,
+      "stock": 35,
+      "sku": "HP-007",
+      "rating": 4.7,
+      "featured": false,
+      "motif": "laptop",
+      "image": "images/items/fold-laptop-stand.svg",
+      "attributes": {
+        "material": "Anodised aluminium",
+        "dimensions": "Fits 11–17 inch laptops",
+        "care": "Wipe clean"
+      }
+    },
+    {
+      "slug": "everyday-sneaker",
+      "name": "Everyday Sneaker",
+      "category": "carry",
+      "description": "A low-profile leather sneaker with a cushioned recycled-rubber sole.",
+      "details": "Unisex sizing. Removable memory-foam insole.",
+      "price": 118,
+      "stock": 19,
+      "sku": "HP-008",
+      "rating": 4.5,
+      "featured": false,
+      "motif": "shoe",
+      "image": "images/items/everyday-sneaker.svg",
+      "attributes": {
+        "material": "Full-grain leather, rubber",
+        "dimensions": "EU 36–46",
+        "care": "Use leather conditioner"
+      }
+    }
+  ]
+}

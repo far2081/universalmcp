@@ -1,0 +1,27 @@
+node_modules/
+.builder/
+tmp/
+*.log
+*.db
+*.db-wal
+*.db-shm
+
+# Desktop build artifacts and reproducible bundled runtime (run `npm run runtime:setup` in desktop/)
+desktop/dist/
+desktop/runtime/
+
+# Generated test projects & local secrets/credentials
+app-ecommerce/
+.env
+.env.*
+!.env.example
+**/ADMIN-CREDENTIALS.txt
+desktop-settings.json
+*.key
+*.pem
+
+# Generated demo keeps its database and secrets out of version control
+examples/*/data/*.db*
+examples/*/data/ADMIN-CREDENTIALS.txt
+examples/*/.env
+examples/*/.builder/

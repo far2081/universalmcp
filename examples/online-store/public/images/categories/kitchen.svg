@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800" role="img" aria-label="Kitchen &amp; Table">
+  <title>Kitchen &amp; Table</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="hsl(21.404130440661618 30.8% 94.0%)"/>
+      <stop offset="1" stop-color="hsl(3.4041304406616177 38.2% 88.0%)"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="hsl(9.404130440661618 34.0% 22.0%)" flood-opacity="0.2"/>
+    </filter>
+  </defs>
+  
+    <rect width="800" height="800" fill="url(#bg)"/>
+    <circle cx="176.1873071230948" cy="128" r="160" fill="hsl(33.40413044066162 26.0% 96.0%)" opacity="0.5"/>
+    <circle cx="691.7276076599956" cy="160" r="72" fill="hsl(351.4041304406616 82.0% 46.0%)" opacity="0.18"/>
+    <circle cx="400" cy="496" r="248" fill="hsl(33.40413044066162 26.0% 96.0%)" opacity="0.5"/>
+    <ellipse cx="400" cy="624" rx="240" ry="36" fill="hsl(9.404130440661618 34.0% 22.0%)" opacity="0.14"/>
+    <ellipse cx="400" cy="620" rx="176" ry="24" fill="hsl(9.404130440661618 34.0% 22.0%)" opacity="0.12"/>
+  <g filter="url(#soft)" transform="translate(400 416) scale(0.9823179500643164) rotate(0.035187020897865295) translate(-400 -400)">
+    
+    <circle cx="430" cy="330" r="140" fill="hsl(19.404130440661618 62.4% 58.2%)" opacity="0.2"/>
+    <path d="M496 340h34c30 0 54 24 54 54v22c0 30-24 54-54 54h-38" fill="none" stroke="hsl(9.404130440661618 73.5% 39.1%)" stroke-width="34" stroke-linecap="round"/>
+    <path d="M288 306h218v168c0 40-30 66-74 66h-70c-44 0-74-26-74-66Z" fill="hsl(9.404130440661618 73.5% 39.1%)"/>
+    <ellipse cx="397" cy="306" rx="109" ry="26" fill="hsl(19.404130440661618 62.4% 58.2%)"/>
+    <ellipse cx="397" cy="306" rx="92" ry="18" fill="hsl(1.4041304406616177 73.5% 25.8%)" opacity="0.55"/>
+    <path d="M288 330c0 70 0 120 2 148 20 18 52 24 84 24" fill="none" stroke="hsl(33.40413044066162 26.0% 96.0%)" stroke-width="14" opacity="0.22"/>
+    <path d="M330 250c-18-24 14-38 4-64" stroke="hsl(33.40413044066162 26.0% 96.0%)" stroke-width="9" fill="none" stroke-linecap="round" opacity="0.65"/>
+    <path d="M392 238c-18-24 14-38 4-64" stroke="hsl(33.40413044066162 26.0% 96.0%)" stroke-width="9" fill="none" stroke-linecap="round" opacity="0.5"/>
+    <path d="M452 254c-16-22 12-34 4-58" stroke="hsl(33.40413044066162 26.0% 96.0%)" stroke-width="8" fill="none" stroke-linecap="round" opacity="0.4"/>
+    <rect width="800" height="800" fill="url(#sheen)" opacity="0.35"/>
+  </g>
+</svg>

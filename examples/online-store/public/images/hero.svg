@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" width="1600" height="1000" role="img" aria-label="Harbor &amp; Pine hero illustration">
+  <title>Harbor &amp; Pine hero illustration</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="hsl(349.41551891853095 27.7% 88.0%)"/>
+      <stop offset="0.65" stop-color="hsl(7.41551891853095 22.4% 94.0%)"/>
+      <stop offset="1" stop-color="hsl(19.41551891853095 26.0% 96.0%)"/>
+    </linearGradient>
+    <filter id="soft" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="24" stdDeviation="28" flood-color="hsl(355.41551891853095 34.0% 22.0%)" flood-opacity="0.22"/>
+    </filter>
+    <clipPath id="frame"><rect width="1600" height="1000" rx="0"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1600" height="1000" fill="url(#bg)"/>
+    <circle cx="1312" cy="200" r="340" fill="hsl(19.41551891853095 26.0% 96.0%)" opacity="0.7"/>
+    <circle cx="192" cy="840" r="300" fill="hsl(5.41551891853095 45.3% 59.1%)" opacity="0.16"/>
+    <path d="M0 780C384 620 672 940 1600 700V1000H0Z" fill="hsl(19.41551891853095 26.0% 96.0%)" opacity="0.5"/>
+    <g filter="url(#soft)" transform="translate(1008 500) scale(0.72) translate(-400 -400)">
+      
+    <circle cx="400" cy="330" r="205" fill="hsl(9.41551891853095 71.3% 46.0%)" opacity="0.16"/>
+    <rect x="392" y="330" width="16" height="218" rx="8" fill="hsl(347.41551891853095 53.3% 23.6%)" />
+    <ellipse cx="400" cy="566" rx="120" ry="22" fill="hsl(347.41551891853095 53.3% 23.6%)"/>
+    <ellipse cx="400" cy="556" rx="104" ry="16" fill="hsl(355.41551891853095 53.3% 41.2%)"/>
+    <path d="M300 214h200l54 168c-58 22-250 22-308 0Z" fill="hsl(355.41551891853095 53.3% 41.2%)"/>
+    <path d="M300 214h200l16 50H284Z" fill="hsl(19.41551891853095 26.0% 96.0%)" opacity="0.2"/>
+    <path d="M318 380c46 10 118 10 164 0l-6 18c-46 12-106 12-152 0Z" fill="hsl(19.41551891853095 26.0% 96.0%)" opacity="0.55"/>
+    <circle cx="400" cy="300" r="12" fill="hsl(9.41551891853095 71.3% 46.0%)" />
+    </g>
+    <g opacity="0.9" transform="translate(272 560) scale(0.28) translate(-400 -400)">
+      
+    <circle cx="400" cy="400" r="180" fill="hsl(5.41551891853095 45.3% 59.1%)" opacity="0.14"/>
+    <rect x="386" y="206" width="28" height="52" rx="8" fill="hsl(355.41551891853095 53.3% 41.2%)" transform="rotate(0 400 400)"/><rect x="386" y="206" width="28" height="52" rx="8" fill="hsl(355.41551891853095 53.3% 41.2%)" transform="rotate(45 400 400)"/><rect x="386" y="206" width="28" height="52" rx="8" fill="hsl(355.41551891853095 53.3% 41.2%)" transform="rotate(90 400 400)"/><rect x="386" y="206" width="28" height="52" rx="8" fill="hsl(355.41551891853095 53.3% 41.2%)" transform="rotate(135 400 400)"/><rect x="386" y="206" width="28" height="52" rx="8" fill="hsl(355.41551891853095 53.3% 41.2%)" transform="rotate(180 400 400)"/><rect x="386" y="206" width="28" height="52" rx="8" fill="hsl(355.41551891853095 53.3% 41.2%)" transform="rotate(225 400 400)"/><rect x="386" y="206" width="28" height="52" rx="8" fill="hsl(355.41551891853095 53.3% 41.2%)" transform="rotate(270 400 400)"/><rect x="386" y="206" width="28" height="52" rx="8" fill="hsl(355.41551891853095 53.3% 41.2%)" transform="rotate(315 400 400)"/>
+    <circle cx="400" cy="400" r="128" fill="hsl(355.41551891853095 53.3% 41.2%)" />
+    <circle cx="400" cy="400" r="104" fill="hsl(19.41551891853095 26.0% 96.0%)" />
+    <circle cx="400" cy="400" r="62" fill="hsl(347.41551891853095 53.3% 23.6%)" />
+    <circle cx="400" cy="400" r="34" fill="hsl(7.41551891853095 22.4% 94.0%)" />
+    <circle cx="352" cy="352" r="18" fill="hsl(19.41551891853095 26.0% 96.0%)" opacity="0.5"/>
+    </g>
+    <g fill="none" stroke="hsl(347.41551891853095 53.3% 23.6%)" stroke-width="3" opacity="0.2">
+      <path d="M144 200h192"/>
+      <path d="M144 240h112.00000000000001"/>
+    </g>
+    <circle cx="160" cy="320" r="8" fill="hsl(9.41551891853095 71.3% 46.0%)" />
+    <circle cx="1488" cy="760" r="14" fill="hsl(9.41551891853095 71.3% 46.0%)" opacity="0.55"/>
+  </g>
+</svg>

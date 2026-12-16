@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800" role="img" aria-label="Everyday Sneaker">
+  <title>Everyday Sneaker</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="hsl(14.358559448728272 25.6% 94.0%)"/>
+      <stop offset="1" stop-color="hsl(356.3585594487283 31.7% 88.0%)"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="hsl(2.358559448728272 34.0% 22.0%)" flood-opacity="0.2"/>
+    </filter>
+  </defs>
+  
+    <rect width="800" height="800" fill="url(#bg)"/>
+    <circle cx="222.26028438284993" cy="128" r="160" fill="hsl(26.358559448728272 26.0% 96.0%)" opacity="0.5"/>
+    <circle cx="696.8774716444314" cy="160" r="72" fill="hsl(16.358559448728272 79.0% 46.0%)" opacity="0.18"/>
+    <path d="M128 704V336c0-176 96-240 272-240s272 64 272 240v368Z" fill="hsl(26.358559448728272 26.0% 96.0%)" opacity="0.55"/>
+    <ellipse cx="400" cy="624" rx="240" ry="36" fill="hsl(2.358559448728272 34.0% 22.0%)" opacity="0.14"/>
+    <ellipse cx="400" cy="620" rx="176" ry="24" fill="hsl(2.358559448728272 34.0% 22.0%)" opacity="0.12"/>
+  <g filter="url(#soft)" transform="translate(400 416) scale(0.9768670001719147) rotate(-0.6546814041212201) translate(-400 -400)">
+    
+    <circle cx="420" cy="350" r="175" fill="hsl(12.358559448728272 51.8% 61.1%)" opacity="0.16"/>
+    <path d="M250 470c0-42 24-60 66-72l86-24c34-10 46-42 82-42 44 0 62 40 86 70l44 54c22 28 6 70-32 74l-268 14c-42 2-64-30-64-74Z" fill="hsl(2.358559448728272 61.0% 35.7%)"/>
+    <path d="M246 476h352c6 26-14 46-44 48l-258 12c-36 2-52-24-50-60Z" fill="hsl(26.358559448728272 26.0% 96.0%)"/>
+    <path d="M262 492h320" stroke="hsl(354.3585594487283 61.0% 23.1%)" stroke-width="8" opacity="0.25"/>
+    <path d="M380 360l-22 66M426 346l-20 70M470 354l-14 62" stroke="hsl(26.358559448728272 26.0% 96.0%)" stroke-width="9" stroke-linecap="round" opacity="0.75"/>
+    <path d="M330 452c70 20 172 20 250 4" stroke="hsl(354.3585594487283 61.0% 23.1%)" stroke-width="7" fill="none" opacity="0.25"/>
+    <rect width="800" height="800" fill="url(#sheen)" opacity="0.35"/>
+  </g>
+</svg>

@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src http://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'self'" />
+  <title>Universal MCP Builder — Desktop</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="theme-catalog.css" />
+</head>
+<body>
+  <div class="shell">
+    <!-- Sidebar navigation -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">U</div>
+        <div class="brand-text">
+          <div class="brand-name">Universal MCP</div>
+          <div class="brand-tagline">Builder</div>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <a href="#" class="nav-item active" data-section="dashboard">
+          <span class="nav-icon">◆</span>
+          <span class="nav-label">Dashboard</span>
+        </a>
+        <a href="#" class="nav-item" data-section="new-project">
+          <span class="nav-icon">+</span>
+          <span class="nav-label">New Project</span>
+        </a>
+        <a href="#" class="nav-item" data-section="existing-projects">
+          <span class="nav-icon">◐</span>
+          <span class="nav-label">Existing Projects</span>
+        </a>
+        <a href="#" class="nav-item" data-section="build-logs">
+          <span class="nav-icon">⟣</span>
+          <span class="nav-label">Build Logs</span>
+        </a>
+        <a href="#" class="nav-item" data-section="ai-settings">
+          <span class="nav-icon">✦</span>
+          <span class="nav-label">AI Settings</span>
+        </a>
+      </nav>
+
+      <div class="nav-spacer"></div>
+
+      <div class="nav-section">
+        <div class="nav-item status-indicator" id="mcp-status">
+          <span class="status-dot"></span>
+          <span class="status-label">Builder engine offline</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main content area -->
+    <main class="main">
+      <!-- Top bar -->
+      <header class="topbar">
+        <h1 class="page-title" id="page-title">Dashboard</h1>
+        <div class="topbar-actions">
+          <button class="btn btn-secondary" id="btn-refresh">
+            ⟳ Refresh
+          </button>
+          <button class="btn btn-primary" id="btn-new-project">
+            + New Project
+          </button>
+        </div>
+      </header>
+
+      <!-- Dashboard section -->
+      <section id="section-dashboard" class="section active">
+        <div class="grid grid-cols-3">
+          <div class="card stat-card">
+            <div class="stat-value" id="stat-projects">—</div>
+            <div class="stat-label">Generated projects</div>
+          </div>
+          <div class="card stat-card">
+            <div class="stat-value" id="stat-archetypes">8</div>
+            <div class="stat-label">Business archetypes</div>
+          </div>
+          <div class="card stat-card">
+            <div class="stat-value" id="stat-builder">—</div>
+            <div class="stat-label">Builder status</div>
+          </div>
+        </div>
+
+        <div class="quick-actions">
+          <h2 class="section-subtitle">Quick start</h2>
+          <div class="quick-grid">
+            <button class="quick-btn" data-action="new-project">
+              <span class="quick-icon">+</span>
+              <span class="quick-text">New project</span>
+            </button>
+            <button class="quick-btn" data-action="browse-projects">
+              <span class="quick-icon">◐</span>
+              <span class="quick-text">Browse projects</span>
+            </button>
+            <button class="quick-btn" data-action="open-workspace">
+              <span class="quick-icon">⇗</span>
+              <span class="quick-text">Open workspace</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="archetype-grid">
+          <h2 class="section-subtitle">Supported archetypes</h2>
+          <div id="archetype-list" class="archetype-list">
+            <div class="placeholder">Loading archetypes…</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- New Project section -->
+      <section id="section-new-project" class="section">
+        <div class="form-card">
+          <h2 class="form-title">Create a new project</h2>
+          <p class="form-subtitle">
+            Describe your business in one sentence. The builder will scaffold,
+            generate artwork, seed SQLite, and verify the result.
+          </p>
+
+          <div class="form-group">
+            <label class="form-label">Business request</label>
+            <textarea
+              id="input-prompt"
+              class="form-textarea"
+              placeholder="e.g. Build me an online store with a cart and checkout"
+              rows="3"></textarea>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Project directory</label>
+            <div class="input-row">
+              <input
+                id="input-dir"
+                class="form-input"
+                placeholder="online-store"
+              />
+              <button class="btn btn-outline" id="btn-browse-dir">Browse</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Archetype (optional)</label>
+            <select id="input-archetype" class="form-select">
+              <option value="">Auto-detect</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Image source</label>
+            <select id="input-images" class="form-select">
+              <option value="generated">Generated SVG artwork (offline)</option>
+              <option value="openverse">Openverse photos (network required)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Admin email</label>
+            <input
+              id="input-admin-email"
+              class="form-input"
+              placeholder="admin@example.com"
+            />
+          </div>
+
+          <div class="form-group theme-picker">
+            <div class="theme-picker-head">
+              <div>
+                <label class="form-label">Visual theme</label>
+                <div class="form-hint">24 original directions, three per archetype. Previews use generated sample content and apply to both the storefront and admin dashboard.</div>
+              </div>
+              <span class="theme-selected-label" id="theme-selected-label">Select a theme to preview and apply it.</span>
+            </div>
+            <div class="theme-filters" id="theme-filters" role="group" aria-label="Filter themes by archetype"></div>
+            <div class="theme-gallery" id="theme-gallery" aria-live="polite">
+              <div class="placeholder">Loading themes…</div>
+            </div>
+          </div>
+
+          <div class="analysis-panel" id="analysis-panel">
+            <div class="analysis-header">
+              <div>
+                <div class="analysis-title">Requirements analysis</div>
+                <div class="analysis-subtitle" id="analysis-status">Offline deterministic analysis is ready. Click Analyze to review requirements and technology selection before generating.</div>
+              </div>
+              <span class="badge badge-archetype" id="analysis-provider-badge">Offline</span>
+            </div>
+            <div id="analysis-empty" class="analysis-empty">
+              The selected AI provider from AI Settings is used for requirements and technology selection. Nothing is generated until you click Generate project.
+            </div>
+            <div id="analysis-result" class="analysis-result hidden">
+              <div class="analysis-grid">
+                <div class="analysis-cell">
+                  <span class="analysis-label">Archetype</span>
+                  <span class="analysis-value" id="analysis-archetype">—</span>
+                </div>
+                <div class="analysis-cell">
+                  <span class="analysis-label">Brand</span>
+                  <span class="analysis-value" id="analysis-brand">—</span>
+                </div>
+                <div class="analysis-cell">
+                  <span class="analysis-label">Directory slug</span>
+                  <span class="analysis-value" id="analysis-slug">—</span>
+                </div>
+                <div class="analysis-cell">
+                  <span class="analysis-label">Currency</span>
+                  <span class="analysis-value" id="analysis-currency">—</span>
+                </div>
+              </div>
+              <div class="analysis-row">
+                <span class="analysis-label">Tagline</span>
+                <span class="analysis-text" id="analysis-tagline"></span>
+              </div>
+              <div class="analysis-row">
+                <span class="analysis-label">Audience</span>
+                <span class="analysis-text" id="analysis-audience"></span>
+              </div>
+              <div class="analysis-row">
+                <span class="analysis-label">Target users</span>
+                <div class="analysis-chips" id="analysis-target-users"></div>
+              </div>
+              <div class="analysis-row">
+                <span class="analysis-label">Summary</span>
+                <span class="analysis-text" id="analysis-summary"></span>
+              </div>
+              <div class="analysis-row">
+                <span class="analysis-label">Requirements</span>
+                <ul class="analysis-list" id="analysis-requirements"></ul>
+              </div>
+              <div class="analysis-row">
+                <span class="analysis-label">Features</span>
+                <ul class="analysis-list" id="analysis-features"></ul>
+              </div>
+              <div class="analysis-row">
+                <span class="analysis-label">Pages</span>
+                <div class="analysis-chips" id="analysis-pages"></div>
+              </div>
+              <div class="analysis-row">
+                <span class="analysis-label">Modules &amp; entities</span>
+                <div class="analysis-chips" id="analysis-modules"></div>
+                <div class="analysis-chips analysis-chips-secondary" id="analysis-entities"></div>
+              </div>
+              <div class="analysis-row">
+                <span class="analysis-label">Design direction</span>
+                <span class="analysis-text" id="analysis-design"></span>
+              </div>
+              <div class="analysis-row">
+                <span class="analysis-label">Technology</span>
+                <span class="analysis-text" id="analysis-stack"></span>
+              </div>
+              <div class="analysis-notice hidden" id="analysis-notice"></div>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button class="btn btn-secondary" type="button" data-action="reset-form">
+              Reset
+            </button>
+            <button class="btn btn-outline" type="button" data-action="analyze-prompt">
+              Analyze requirements
+            </button>
+            <button class="btn btn-primary" type="button" data-action="create-project">
+              Generate project
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Existing Projects section -->
+      <section id="section-existing-projects" class="section">
+        <div class="table-card">
+          <div class="table-header">
+            <h2 class="form-title">Existing projects</h2>
+            <button class="btn btn-secondary btn-sm" data-action="browse-projects">
+              ⟳ Refresh
+            </button>
+          </div>
+          <div id="projects-table-container" class="table-container">
+            <div class="placeholder">Loading projects…</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- AI Settings section -->
+      <section id="section-ai-settings" class="section">
+        <div class="form-card settings-card">
+          <h2 class="form-title">AI provider</h2>
+          <p class="form-subtitle">
+            Optional AI improves requirements analysis and technology selection. Offline deterministic mode is the default and needs no network or account.
+            API keys are held only by the desktop main process, stored encrypted with the operating system when available, and never shared with the renderer, logs or generated projects.
+          </p>
+
+          <div class="form-group">
+            <label class="form-label" for="ai-provider">Provider</label>
+            <select id="ai-provider" class="form-select">
+              <option value="offline">Offline deterministic (default · no network)</option>
+              <option value="ollama">Ollama (local, free)</option>
+              <option value="openai-compatible">OpenAI-compatible API (optional key)</option>
+            </select>
+          </div>
+
+          <div id="ai-connection-fields">
+            <div class="form-group">
+              <label class="form-label" for="ai-base-url">Base URL</label>
+              <input id="ai-base-url" class="form-input" placeholder="http://127.0.0.1:11434" autocomplete="off" spellcheck="false" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="ai-model">Model</label>
+              <input id="ai-model" class="form-input" placeholder="llama3.2" autocomplete="off" spellcheck="false" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="ai-api-key">API key <span class="form-hint">(leave blank to keep the stored key)</span></label>
+              <div class="input-row">
+                <input id="ai-api-key" type="password" class="form-input" placeholder="Optional for local providers" autocomplete="new-password" spellcheck="false" />
+                <button class="btn btn-outline" type="button" data-action="clear-ai-key">Clear key</button>
+              </div>
+              <div class="form-hint" id="ai-key-status">No key stored.</div>
+            </div>
+          </div>
+
+          <div class="form-actions settings-actions">
+            <span class="settings-status" id="ai-settings-status">Loading settings…</span>
+            <div class="settings-buttons">
+              <button class="btn btn-secondary" type="button" data-action="test-ai-provider">Test connection</button>
+              <button class="btn btn-primary" type="button" data-action="save-ai-settings">Save &amp; apply</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Build Logs section -->
+      <section id="section-build-logs" class="section">
+        <div class="logs-card">
+          <div class="logs-header">
+            <h2 class="form-title">Build logs</h2>
+            <button class="btn btn-secondary btn-sm" id="btn-clear-logs" data-action="clear-logs">
+              Clear
+            </button>
+          </div>
+          <div id="build-log" class="log-console">
+            <div class="log-entry log-info">Ready. Start a new project to see build output here.</div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Build progress overlay -->
+    <div id="progress-overlay" class="overlay hidden">
+      <div class="overlay-backdrop" data-action="hide-progress"></div>
+      <div class="overlay-panel">
+        <div class="overlay-header">
+          <h3>Build in progress</h3>
+          <span class="badge badge-running">Running</span>
+        </div>
+        <div class="progress-steps" id="progress-steps">
+          <!-- steps injected dynamically -->
+        </div>
+        <div class="progress-bar-container">
+          <div class="progress-bar">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+          <div class="progress-text" id="progress-text">Initializing…</div>
+        </div>
+        <div class="progress-details" id="progress-details"></div>
+        <div class="overlay-actions">
+          <button class="btn btn-secondary" data-action="hide-progress">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Preview overlay -->
+    <div id="preview-overlay" class="overlay hidden">
+      <div class="overlay-backdrop" data-action="hide-preview"></div>
+      <div class="overlay-panel preview-panel">
+        <div class="overlay-header">
+          <h3>App preview</h3>
+          <span class="badge badge-active">Live</span>
+        </div>
+        <iframe id="preview-frame" class="preview-frame" sandbox="allow-same-origin allow-scripts allow-popups"></iframe>
+        <div class="preview-actions">
+          <button class="btn btn-secondary" data-action="stop-preview">Stop preview</button>
+          <button class="btn btn-outline" data-action="open-preview-url">Open in browser</button>
+          <button class="btn btn-primary" data-action="hide-preview">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="app.mjs"></script>
+</body>
+</html>

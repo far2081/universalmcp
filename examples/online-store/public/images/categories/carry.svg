@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800" role="img" aria-label="Bags &amp; Carry">
+  <title>Bags &amp; Carry</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="hsl(19.986829122984716 23.7% 94.0%)"/>
+      <stop offset="1" stop-color="hsl(1.986829122984716 29.3% 88.0%)"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="hsl(7.986829122984716 34.0% 22.0%)" flood-opacity="0.2"/>
+    </filter>
+  </defs>
+  
+    <rect width="800" height="800" fill="url(#bg)"/>
+    <circle cx="198.6668742597103" cy="128" r="160" fill="hsl(31.986829122984716 26.0% 96.0%)" opacity="0.5"/>
+    <circle cx="700.7818140648305" cy="160" r="72" fill="hsl(349.9868291229847 74.4% 46.0%)" opacity="0.18"/>
+    <circle cx="400" cy="496" r="248" fill="hsl(31.986829122984716 26.0% 96.0%)" opacity="0.5"/>
+    <ellipse cx="400" cy="624" rx="240" ry="36" fill="hsl(7.986829122984716 34.0% 22.0%)" opacity="0.14"/>
+    <ellipse cx="400" cy="620" rx="176" ry="24" fill="hsl(7.986829122984716 34.0% 22.0%)" opacity="0.12"/>
+  <g filter="url(#soft)" transform="translate(400 416) scale(0.9042538343276829) rotate(1.4405362959951162) translate(-400 -400)">
+    
+    <circle cx="400" cy="340" r="170" fill="hsl(17.986829122984716 47.9% 56.5%)" opacity="0.16"/>
+    <path d="M312 330h176l30 262H282Z" fill="hsl(7.986829122984716 56.4% 34.8%)"/>
+    <path d="M312 330h176l6 52H306Z" fill="hsl(359.9868291229847 56.4% 22.2%)" opacity="0.45"/>
+    <path d="M346 340v-34c0-36 24-62 54-62s54 26 54 62v34" fill="none" stroke="hsl(359.9868291229847 56.4% 22.2%)" stroke-width="18" stroke-linecap="round"/>
+    <path d="M300 420h200" stroke="hsl(31.986829122984716 26.0% 96.0%)" stroke-width="4" opacity="0.3"/>
+    <rect x="466" y="402" width="26" height="34" rx="6" fill="hsl(349.9868291229847 74.4% 46.0%)" />
+    <path d="M310 500c60 14 122 14 180 0" stroke="hsl(31.986829122984716 26.0% 96.0%)" stroke-width="6" opacity="0.16" fill="none"/>
+    <rect width="800" height="800" fill="url(#sheen)" opacity="0.35"/>
+  </g>
+</svg>

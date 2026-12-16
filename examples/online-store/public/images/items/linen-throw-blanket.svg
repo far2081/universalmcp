@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800" role="img" aria-label="Linen Throw Blanket">
+  <title>Linen Throw Blanket</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="hsl(36.32962974579067 23.7% 94.0%)"/>
+      <stop offset="1" stop-color="hsl(18.32962974579067 29.3% 88.0%)"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="hsl(24.32962974579067 34.0% 22.0%)" flood-opacity="0.2"/>
+    </filter>
+  </defs>
+  
+    <rect width="800" height="800" fill="url(#bg)"/>
+    <circle cx="214.53570209071043" cy="128" r="160" fill="hsl(48.32962974579067 26.0% 96.0%)" opacity="0.5"/>
+    <circle cx="693.0038758330046" cy="160" r="72" fill="hsl(6.329629745790669 74.3% 46.0%)" opacity="0.18"/>
+    <circle cx="400" cy="496" r="248" fill="hsl(48.32962974579067 26.0% 96.0%)" opacity="0.5"/>
+    <ellipse cx="400" cy="624" rx="240" ry="36" fill="hsl(24.32962974579067 34.0% 22.0%)" opacity="0.14"/>
+    <ellipse cx="400" cy="620" rx="176" ry="24" fill="hsl(24.32962974579067 34.0% 22.0%)" opacity="0.12"/>
+  <g filter="url(#soft)" transform="translate(400 416) scale(0.9215905884280801) rotate(0.38287600968033075) translate(-400 -400)">
+    
+    <circle cx="400" cy="340" r="170" fill="hsl(34.32962974579067 47.9% 62.6%)" opacity="0.14"/>
+    <rect x="268" y="442" width="268" height="54" rx="8" fill="hsl(16.32962974579067 56.3% 22.0%)" />
+    <rect x="286" y="384" width="244" height="52" rx="8" fill="hsl(24.32962974579067 56.3% 38.3%)" />
+    <rect x="258" y="294" width="280" height="88" rx="10" fill="hsl(16.32962974579067 56.3% 22.0%)" />
+    <rect x="272" y="306" width="252" height="64" rx="8" fill="hsl(48.32962974579067 26.0% 96.0%)" />
+    <path d="M400 306v64" stroke="hsl(24.32962974579067 56.3% 38.3%)" stroke-width="6" opacity="0.35"/>
+    <path d="M300 330h70M300 348h48" stroke="hsl(24.32962974579067 56.3% 38.3%)" stroke-width="6" stroke-linecap="round" opacity="0.4"/>
+    <path d="M470 294v-44l-14 18-14-18v44" fill="hsl(6.329629745790669 74.3% 46.0%)"/>
+    <rect width="800" height="800" fill="url(#sheen)" opacity="0.35"/>
+  </g>
+</svg>

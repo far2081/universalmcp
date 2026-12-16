@@ -1,0 +1,214 @@
+{
+  "id": "ecommerce",
+  "archetype": "ecommerce",
+  "archetypeLabel": "Online Store",
+  "name": "Harbor & Pine",
+  "tagline": "A small, carefully edited collection of home, desk and everyday goods — designed for daily use, built to last.",
+  "description": "A conversion-focused storefront with catalog, cart, checkout, customer accounts, inventory and order operations.",
+  "prompt": "Build me an online store",
+  "locale": "en-US",
+  "currency": "USD",
+  "theme": {
+    "accent": "#b4451f",
+    "accentDeep": "#7c2d12",
+    "tint": "#fbeee7",
+    "ink": "#191310",
+    "muted": "#6d625a",
+    "surface": "#fffdf9",
+    "bg": "#faf6f0",
+    "line": "#e8ded3",
+    "display": "\"Iowan Old Style\", \"Palatino Linotype\", Georgia, serif",
+    "radius": "14px"
+  },
+  "labels": {
+    "item": "Product",
+    "items": "Products",
+    "catalog": "Shop",
+    "order": "Order",
+    "orders": "Orders",
+    "cart": "Cart",
+    "checkout": "Checkout",
+    "customer": "Customer",
+    "customers": "Customers",
+    "addToCart": "Add to cart",
+    "buyNow": "Buy now",
+    "track": "Track order",
+    "itemPlaceholder": "Search items",
+    "requestNote": "Notes",
+    "quantity": "Quantity"
+  },
+  "modules": [
+    "catalog",
+    "search",
+    "filters",
+    "cart",
+    "checkout",
+    "accounts",
+    "orders",
+    "admin",
+    "inventory",
+    "customers",
+    "settings",
+    "newsletter"
+  ],
+  "orderKind": "cart",
+  "orderPrefix": "HP",
+  "requestNote": "Delivery notes (optional)",
+  "statuses": [
+    {
+      "id": "pending",
+      "label": "Pending payment",
+      "tone": "warn"
+    },
+    {
+      "id": "paid",
+      "label": "Paid",
+      "tone": "info"
+    },
+    {
+      "id": "packed",
+      "label": "Packed",
+      "tone": "info"
+    },
+    {
+      "id": "shipped",
+      "label": "Shipped",
+      "tone": "info"
+    },
+    {
+      "id": "delivered",
+      "label": "Delivered",
+      "tone": "ok"
+    },
+    {
+      "id": "cancelled",
+      "label": "Cancelled",
+      "tone": "bad"
+    },
+    {
+      "id": "refunded",
+      "label": "Refunded",
+      "tone": "bad"
+    }
+  ],
+  "categories": [
+    {
+      "slug": "home",
+      "name": "Home & Living",
+      "blurb": "Lamps, vessels and textiles for calmer rooms.",
+      "motif": "lamp"
+    },
+    {
+      "slug": "desk",
+      "name": "Desk & Office",
+      "blurb": "Tools that make focused work feel easier.",
+      "motif": "laptop"
+    },
+    {
+      "slug": "kitchen",
+      "name": "Kitchen & Table",
+      "blurb": "Everyday ceramics and brewing essentials.",
+      "motif": "mug"
+    },
+    {
+      "slug": "carry",
+      "name": "Bags & Carry",
+      "blurb": "Practical pieces for the commute and beyond.",
+      "motif": "bag"
+    }
+  ],
+  "hero": {
+    "eyebrow": "New season · considered essentials",
+    "title": "Objects made to be kept.",
+    "subtitle": "A small, carefully edited collection of home, desk and everyday goods — designed for daily use, built to last.",
+    "cta": "Shop the collection",
+    "secondaryCta": "Browse categories"
+  },
+  "banner": {
+    "eyebrow": "The quiet upgrade",
+    "title": "Small details, better days.",
+    "subtitle": "Warm materials, honest construction and a palette that goes with everything you already own.",
+    "cta": "Explore new arrivals"
+  },
+  "features": [
+    {
+      "title": "Free shipping over $75",
+      "body": "Carbon-neutral delivery on every order above the threshold."
+    },
+    {
+      "title": "30-day returns",
+      "body": "Changed your mind? Send it back within 30 days, no questions asked."
+    },
+    {
+      "title": "Two-year guarantee",
+      "body": "Every piece is covered against manufacturing defects."
+    }
+  ],
+  "fields": [
+    {
+      "key": "material",
+      "label": "Material",
+      "type": "text"
+    },
+    {
+      "key": "dimensions",
+      "label": "Dimensions",
+      "type": "text"
+    },
+    {
+      "key": "care",
+      "label": "Care",
+      "type": "text"
+    }
+  ],
+  "notice": "Free shipping over $75 · 30-day returns",
+  "demo": true,
+  "demoNotice": "Demo build · sample catalog and original generated artwork, not real inventory.",
+  "payment": {
+    "mode": "demo",
+    "note": "Checkout records orders without charging a card. Taking live payments requires your own Stripe/PayPal merchant credentials and a server-side integration."
+  },
+  "design": {
+    "reference": "WoodMart",
+    "mode": "pattern-inspired original implementation",
+    "notes": "Layout patterns only (utility header, mega nav, product grid, hover cards, filter sidebar, cart drawer). No theme source code, assets or trademarks are copied."
+  },
+  "nav": [
+    {
+      "label": "Home",
+      "href": "#/"
+    },
+    {
+      "label": "Shop",
+      "href": "#/shop"
+    },
+    {
+      "label": "Track order",
+      "href": "#/track"
+    },
+    {
+      "label": "Account",
+      "href": "#/account"
+    }
+  ],
+  "build": {
+    "generator": "universal-mcp-builder",
+    "generatorVersion": "1.0.0",
+    "createdAt": "2026-12-14T13:17:33.276Z",
+    "prompt": "Build me an online store",
+    "confidence": 0.99,
+    "matchedKeywords": [
+      "online store",
+      "store"
+    ]
+  },
+  "images": {
+    "hero": "images/hero.svg",
+    "banner": "images/banner.svg",
+    "monogram": "images/monogram.svg"
+  },
+  "commerce": {
+    "freeShippingCents": 7500,
+    "shippingCents": 690
+  }
+}

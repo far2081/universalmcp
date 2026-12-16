@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" width="1600" height="1000" role="img" aria-label="Harbor &amp; Pine promotional illustration">
+  <title>Harbor &amp; Pine promotional illustration</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="hsl(29.282554407129 31.7% 88.0%)"/>
+      <stop offset="0.65" stop-color="hsl(47.282554407129 25.6% 94.0%)"/>
+      <stop offset="1" stop-color="hsl(59.282554407129 26.0% 96.0%)"/>
+    </linearGradient>
+    <filter id="soft" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="24" stdDeviation="28" flood-color="hsl(35.282554407129 34.0% 22.0%)" flood-opacity="0.22"/>
+    </filter>
+    <clipPath id="frame"><rect width="1600" height="1000" rx="0"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1600" height="1000" fill="url(#bg)"/>
+    <circle cx="1312" cy="200" r="340" fill="hsl(59.282554407129 26.0% 96.0%)" opacity="0.7"/>
+    <circle cx="192" cy="840" r="300" fill="hsl(45.282554407129 51.8% 61.1%)" opacity="0.16"/>
+    <path d="M0 780C384 620 672 940 1600 700V1000H0Z" fill="hsl(59.282554407129 26.0% 96.0%)" opacity="0.5"/>
+    <g filter="url(#soft)" transform="translate(1008 500) scale(0.72) translate(-400 -400)">
+      
+    <circle cx="430" cy="330" r="140" fill="hsl(45.282554407129 51.8% 61.1%)" opacity="0.2"/>
+    <path d="M496 340h34c30 0 54 24 54 54v22c0 30-24 54-54 54h-38" fill="none" stroke="hsl(35.282554407129 60.9% 36.9%)" stroke-width="34" stroke-linecap="round"/>
+    <path d="M288 306h218v168c0 40-30 66-74 66h-70c-44 0-74-26-74-66Z" fill="hsl(35.282554407129 60.9% 36.9%)"/>
+    <ellipse cx="397" cy="306" rx="109" ry="26" fill="hsl(45.282554407129 51.8% 61.1%)"/>
+    <ellipse cx="397" cy="306" rx="92" ry="18" fill="hsl(27.282554407129 60.9% 23.5%)" opacity="0.55"/>
+    <path d="M288 330c0 70 0 120 2 148 20 18 52 24 84 24" fill="none" stroke="hsl(59.282554407129 26.0% 96.0%)" stroke-width="14" opacity="0.22"/>
+    <path d="M330 250c-18-24 14-38 4-64" stroke="hsl(59.282554407129 26.0% 96.0%)" stroke-width="9" fill="none" stroke-linecap="round" opacity="0.65"/>
+    <path d="M392 238c-18-24 14-38 4-64" stroke="hsl(59.282554407129 26.0% 96.0%)" stroke-width="9" fill="none" stroke-linecap="round" opacity="0.5"/>
+    <path d="M452 254c-16-22 12-34 4-58" stroke="hsl(59.282554407129 26.0% 96.0%)" stroke-width="8" fill="none" stroke-linecap="round" opacity="0.4"/>
+    </g>
+    <g opacity="0.9" transform="translate(272 560) scale(0.28) translate(-400 -400)">
+      
+    <circle cx="400" cy="400" r="180" fill="hsl(45.282554407129 51.8% 61.1%)" opacity="0.14"/>
+    <rect x="386" y="206" width="28" height="52" rx="8" fill="hsl(35.282554407129 60.9% 36.9%)" transform="rotate(0 400 400)"/><rect x="386" y="206" width="28" height="52" rx="8" fill="hsl(35.282554407129 60.9% 36.9%)" transform="rotate(45 400 400)"/><rect x="386" y="206" width="28" height="52" rx="8" fill="hsl(35.282554407129 60.9% 36.9%)" transform="rotate(90 400 400)"/><rect x="386" y="206" width="28" height="52" rx="8" fill="hsl(35.282554407129 60.9% 36.9%)" transform="rotate(135 400 400)"/><rect x="386" y="206" width="28" height="52" rx="8" fill="hsl(35.282554407129 60.9% 36.9%)" transform="rotate(180 400 400)"/><rect x="386" y="206" width="28" height="52" rx="8" fill="hsl(35.282554407129 60.9% 36.9%)" transform="rotate(225 400 400)"/><rect x="386" y="206" width="28" height="52" rx="8" fill="hsl(35.282554407129 60.9% 36.9%)" transform="rotate(270 400 400)"/><rect x="386" y="206" width="28" height="52" rx="8" fill="hsl(35.282554407129 60.9% 36.9%)" transform="rotate(315 400 400)"/>
+    <circle cx="400" cy="400" r="128" fill="hsl(35.282554407129 60.9% 36.9%)" />
+    <circle cx="400" cy="400" r="104" fill="hsl(59.282554407129 26.0% 96.0%)" />
+    <circle cx="400" cy="400" r="62" fill="hsl(27.282554407129 60.9% 23.5%)" />
+    <circle cx="400" cy="400" r="34" fill="hsl(47.282554407129 25.6% 94.0%)" />
+    <circle cx="352" cy="352" r="18" fill="hsl(59.282554407129 26.0% 96.0%)" opacity="0.5"/>
+    </g>
+    <g fill="none" stroke="hsl(27.282554407129 60.9% 23.5%)" stroke-width="3" opacity="0.2">
+      <path d="M144 200h192"/>
+      <path d="M144 240h112.00000000000001"/>
+    </g>
+    <circle cx="160" cy="320" r="8" fill="hsl(17.282554407129 78.9% 46.0%)" />
+    <circle cx="1488" cy="760" r="14" fill="hsl(17.282554407129 78.9% 46.0%)" opacity="0.55"/>
+  </g>
+</svg>

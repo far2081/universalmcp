@@ -1,0 +1,175 @@
+{
+  "generatedAt": "2026-12-14T14:51:59.560Z",
+  "generator": "universal-mcp-builder/1.0.0",
+  "license": "CC0-1.0 (original generated artwork)",
+  "assets": [
+    {
+      "file": "images/banner.svg",
+      "kind": "brand",
+      "title": "Harbor & Pine Promotional illustration",
+      "generator": "original-svg",
+      "source": "local",
+      "license": "CC0-1.0",
+      "licenseNote": "Original generated artwork."
+    },
+    {
+      "file": "images/categories/carry.svg",
+      "kind": "category",
+      "title": "Bags & Carry",
+      "motif": "bag",
+      "seed": "category-carry",
+      "generator": "original-svg",
+      "source": "local",
+      "license": "CC0-1.0",
+      "licenseNote": "Original generated artwork."
+    },
+    {
+      "file": "images/categories/desk.svg",
+      "kind": "category",
+      "title": "Desk & Office",
+      "motif": "laptop",
+      "seed": "category-desk",
+      "generator": "original-svg",
+      "source": "local",
+      "license": "CC0-1.0",
+      "licenseNote": "Original generated artwork."
+    },
+    {
+      "file": "images/categories/home.svg",
+      "kind": "category",
+      "title": "Home & Living",
+      "motif": "lamp",
+      "seed": "category-home",
+      "generator": "original-svg",
+      "source": "local",
+      "license": "CC0-1.0",
+      "licenseNote": "Original generated artwork."
+    },
+    {
+      "file": "images/categories/kitchen.svg",
+      "kind": "category",
+      "title": "Kitchen & Table",
+      "motif": "mug",
+      "seed": "category-kitchen",
+      "generator": "original-svg",
+      "source": "local",
+      "license": "CC0-1.0",
+      "licenseNote": "Original generated artwork."
+    },
+    {
+      "file": "images/favicon.svg",
+      "kind": "brand",
+      "title": "Harbor & Pine Favicon monogram",
+      "generator": "original-svg",
+      "source": "local",
+      "license": "CC0-1.0",
+      "licenseNote": "Original generated artwork."
+    },
+    {
+      "file": "images/hero.svg",
+      "kind": "brand",
+      "title": "Harbor & Pine Hero illustration",
+      "generator": "original-svg",
+      "source": "local",
+      "license": "CC0-1.0",
+      "licenseNote": "Original generated artwork."
+    },
+    {
+      "file": "images/items/arco-table-lamp.svg",
+      "kind": "item",
+      "title": "Arco Table Lamp",
+      "motif": "lamp",
+      "seed": "arco-table-lamp",
+      "generator": "original-svg",
+      "source": "local",
+      "license": "CC0-1.0",
+      "licenseNote": "Original generated artwork. Not a photograph of real inventory."
+    },
+    {
+      "file": "images/items/everyday-sneaker.svg",
+      "kind": "item",
+      "title": "Everyday Sneaker",
+      "motif": "shoe",
+      "seed": "everyday-sneaker",
+      "generator": "original-svg",
+      "source": "local",
+      "license": "CC0-1.0",
+      "licenseNote": "Original generated artwork. Not a photograph of real inventory."
+    },
+    {
+      "file": "images/items/field-carry-tote.svg",
+      "kind": "item",
+      "title": "Field Carry Tote",
+      "motif": "bag",
+      "seed": "field-carry-tote",
+      "generator": "original-svg",
+      "source": "local",
+      "license": "CC0-1.0",
+      "licenseNote": "Original generated artwork. Not a photograph of real inventory."
+    },
+    {
+      "file": "images/items/fold-laptop-stand.svg",
+      "kind": "item",
+      "title": "Fold Laptop Stand",
+      "motif": "laptop",
+      "seed": "fold-laptop-stand",
+      "generator": "original-svg",
+      "source": "local",
+      "license": "CC0-1.0",
+      "licenseNote": "Original generated artwork. Not a photograph of real inventory."
+    },
+    {
+      "file": "images/items/halo-stoneware-mug.svg",
+      "kind": "item",
+      "title": "Halo Stoneware Mug",
+      "motif": "mug",
+      "seed": "halo-stoneware-mug",
+      "generator": "original-svg",
+      "source": "local",
+      "license": "CC0-1.0",
+      "licenseNote": "Original generated artwork. Not a photograph of real inventory."
+    },
+    {
+      "file": "images/items/linen-throw-blanket.svg",
+      "kind": "item",
+      "title": "Linen Throw Blanket",
+      "motif": "book",
+      "seed": "linen-throw-blanket",
+      "generator": "original-svg",
+      "source": "local",
+      "license": "CC0-1.0",
+      "licenseNote": "Original generated artwork. Not a photograph of real inventory."
+    },
+    {
+      "file": "images/items/slate-desk-tray.svg",
+      "kind": "item",
+      "title": "Slate Desk Tray",
+      "motif": "box",
+      "seed": "slate-desk-tray",
+      "generator": "original-svg",
+      "source": "local",
+      "license": "CC0-1.0",
+      "licenseNote": "Original generated artwork. Not a photograph of real inventory."
+    },
+    {
+      "file": "images/items/terra-pour-over-set.svg",
+      "kind": "item",
+      "title": "Terra Pour-Over Set",
+      "motif": "bottle",
+      "seed": "terra-pour-over-set",
+      "generator": "original-svg",
+      "source": "local",
+      "license": "CC0-1.0",
+      "licenseNote": "Original generated artwork. Not a photograph of real inventory."
+    },
+    {
+      "file": "images/monogram.svg",
+      "kind": "brand",
+      "title": "Harbor & Pine Brand monogram",
+      "generator": "original-svg",
+      "source": "local",
+      "license": "CC0-1.0",
+      "licenseNote": "Original generated artwork."
+    }
+  ]
+}
